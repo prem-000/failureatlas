@@ -604,3 +604,68 @@ The following endpoints are planned but not yet implemented:
 ---
 
 The Praxis API provides structured access to Learning Intelligence with consistent REST conventions and JWT authentication. All protected endpoints require `Authorization: Bearer <token>` obtained from `/api/auth/login`.
+
+
+---
+
+## 5.3 Live Diagnosis Chat Endpoint (`POST /api/diagnosis/generate`)
+
+Implemented in `src/app/api/diagnosis/generate/route.ts` and `src/lib/diagnosis/generator-v2.ts`.
+
+- **Method & Auth**: `POST /api/diagnosis/generate` (`resolveAuthenticatedUserId(req)` via JWT / NextAuth session).
+- **Content-Type**: Server-Sent Events (`text/event-stream`), emitting progress `stage` events (`routing`, `reading`, `classify`, `searching`, `graph`, `generate`, `verify`, `accept`) followed by a `result` event containing `QueryAwareDiagnosis` (`DynamicQueryDiagnosis`, `CodeReviewDiagnosis`, `SubmissionReviewDiagnosis`, etc.).
+- **Request Body**:
+  ```json
+  {
+    "userQuery": "What problems have I solved?",
+    "submissionEventId": "optional-submission-id",
+    "conversationHistory": [{ "role": "user", "content": "..." }]
+  }
+  ```
+- **Gated Response Fields (`DynamicQueryDiagnosis`)**:
+  - `decisionMetadata`: `{ intent, secondaryIntents, isMixedIntent, action, classifiedBy, reasoning, attemptedProblemCount, totalAttempts, permittedSources, skippedExternalRetrieval, skippedWebResearch, clarificationOptions? }`
+  - `responseSections`: `{ verifiedFacts?, diagnosticHypotheses?, generalExplanation?, recommendationsNotice? }`
+  - `evidenceStatus`: `{ personalUsed, externalUsed, webUsed, reason? }`
+  - `telemetry`: `{ llmCalls, embeddingCalls, dbQueries, externalDatasetCalls, webResearchCalls, totalTokens, latencyMs }`
+- **Gate Statuses**:
+  - `action: "no_history"` (`200` stream result): Returned deterministically with `0` LLM/embedding/external calls when the authenticated student has `0` submissions.
+  - `action: "insufficient_evidence"`: Returned deterministically when diagnosing an unattempted problem (e.g., `"Why did I fail Coin Change?"`).
+  - `action: "clarify"`: Returned when problem entity resolution finds ambiguous candidates or an underspecified query.
+  - **`HTTP 503 Service Unavailable`**: Returned when `DatabaseGateError` occurs while verifying student history, preventing DB outages from being misreported as empty history.
+
+## 5.4 Supporting Diagnosis Endpoints
+
+- `POST /api/diagnosis/feedback` (`src/app/api/diagnosis/feedback/route.ts`): Records helpful/unhelpful evidence feedback signals for `getUserFeedbackWeights`.
+- `POST /api/diagnosis/reveal` (`src/app/api/diagnosis/reveal/route.ts`): Records reveal telemetry when viewing hidden diagnosis/test insights.
+
+
+---
+
+## Memory, History Gate & Learning Intelligence Endpoints (Verified Upgrade)
+
+All endpoints derive student identity strictly from verified authentication credentials (`Authorization: Bearer <jwt>`, `X-API-Key`, or `auth-token` cookie). Any `userId` passed in request bodies or query strings is ignored.
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| `GET` | `/api/memory` | ✅ | Inspect active personal memories, counts by type, settings, and provider health |
+| `POST` | `/api/memory` | ✅ | Create an explicit opted-in preference or learning note |
+| `DELETE` | `/api/memory` | ✅ | Delete all personal memories, null vectors, set `lastDeletedAllAt`, cancel pending jobs |
+| `PATCH` | `/api/memory/[id]` | ✅ | Correct an owned memory (re-validated & re-embedded) |
+| `DELETE` | `/api/memory/[id]` | ✅ | Delete one owned memory, scrub vector, cancel matching pending jobs |
+| `GET` / `PATCH` / `POST` | `/api/memory/settings` | ✅ | Read or update opt-in consent (`memoryEnabled` defaults `false`), type toggles, retention |
+| `GET` / `POST` | `/api/cron/memory-jobs` | `CRON_SECRET` / `x-vercel-cron` / ✅ | Drain durable pending `MemoryUpdateJob`s (batch or authenticated student scope) |
+| `GET` / `POST` | `/api/intelligence/mastery` | ✅ | Read or recompute BKT concept mastery (with uncertainty) and SM-2 recommendations |
+
+### Mandatory `NO_HISTORY` Gate Contract
+Applies to `POST /api/diagnosis/generate` (SSE and JSON), `POST /api/submissions/analyze`, and `POST /api/submissions/[id]/explain`:
+- **When student has 0 eligible coding submissions with usable diagnostic evidence**:
+```json
+{
+  "success": false,
+  "status": "NO_HISTORY",
+  "code": "NO_HISTORY",
+  "message": "You do not have any coding practice history yet. Complete a coding problem and submit your solution to unlock AI Chat and Failure Diagnosis.",
+  "practiceUrl": "/problems"
+}
+```
+- **When the history check encounters a database error**: HTTP `503` with `retryable: true` and `error.code = "DATABASE_UNAVAILABLE"`.

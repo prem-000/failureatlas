@@ -2,9 +2,8 @@
  * src/lib/diagnosis/adaptive-router.ts
  *
  * Adaptive Query Routing and Bounded Self-Correction Engine.
- * Intelligently classifies query intent, routes between internal failure intelligence
- * and external GitHub/CSV knowledge, evaluates retrieval coverage, and executes
- * bounded query reformulation (up to 2 cycles) when retrieval is inadequate.
+ * Routes between internal failure intelligence, external GitHub/CSV knowledge,
+ * and concept graphs ONLY when justified by the query/decision.
  */
 
 import { defaultExternalRetriever, type ExternalEvidenceItem } from '@/lib/rag/external-retrieval';
@@ -45,14 +44,14 @@ export class AdaptiveQueryRouter {
     interpreted: InterpretedQuery,
     userId: string
   ): Promise<AdaptiveRoutingDecision> {
-    const q = userQuery.toLowerCase();
+    const q = (userQuery || '').toLowerCase();
 
     // 1. Infer skill dynamically
     const inferredSkill = await defaultSkillInference.inferProficiency(userId);
 
     // 2. Detect company names
     const companies = ['amazon', 'google', 'meta', 'apple', 'microsoft', 'bloomberg', 'uber', 'linkedin', 'netflix'];
-    const detectedCompany = companies.find((c) => q.includes(c));
+    const detectedCompany = companies.find((c) => new RegExp(`\\b${c}\\b`, 'i').test(q));
     const companyTag = detectedCompany ? detectedCompany.charAt(0).toUpperCase() + detectedCompany.slice(1) : undefined;
 
     // 3. Detect visualization intent
@@ -68,7 +67,9 @@ export class AdaptiveQueryRouter {
       q.includes('my code') ||
       q.includes('why did i fail') ||
       q.includes('last wrong submission') ||
-      q.includes('my mistakes')
+      q.includes('my mistakes') ||
+      q.includes('what problems have i solved') ||
+      q.includes('have i solved')
     ) {
       target = 'personal_failure';
       routingReason = 'Prioritizing internal personal failure intelligence and submission history.';
@@ -77,8 +78,8 @@ export class AdaptiveQueryRouter {
       routingReason = `Routing to external knowledge RAG for ${companyTag} interview questions and CSV datasets.`;
     } else if (wantsVisualization) {
       target = 'algorithm_visualization';
-      routingReason = 'Routing to interactive diagram and algorithmic execution visualization.';
-    } else if (q.includes('recommend') || q.includes('practice') || q.includes('study') || q.includes('next')) {
+      routingReason = 'Routing to algorithmic diagram visualization.';
+    } else if (q.includes('recommend') || q.includes('practise') || q.includes('practice') || q.includes('study') || q.includes('next')) {
       target = 'combined_learning';
       routingReason = 'Combining personal weakness profile with external DSA practice recommendations.';
     }
@@ -93,62 +94,96 @@ export class AdaptiveQueryRouter {
   }
 
   /**
-   * Execute bounded retrieval with self-correction
+   * Execute bounded external dataset retrieval with self-correction.
+   * Never falls back to querying "General" to avoid pulling unrelated problems.
    */
   static async retrieveWithSelfCorrection(
     userQuery: string,
     interpreted: InterpretedQuery,
     decision: AdaptiveRoutingDecision,
-    maxCycles: number = 2
+    maxCycles: number = 2,
+    options?: {
+      excludeSlugs?: string[];
+      topicHints?: string[];
+      skipExternalRetrieval?: boolean;
+    }
   ): Promise<BoundedRetrievalResult> {
-    let currentQuery = userQuery;
-    let currentFilters: import('@/lib/rag/external-retrieval').ExternalRetrievalFilters = {
-      company: decision.companyTag,
-      topics: interpreted.mainTopic ? [interpreted.mainTopic] : undefined,
-      limit: 6,
-    };
+    const topicHints =
+      options?.topicHints && options.topicHints.length > 0
+        ? options.topicHints
+        : interpreted.mainTopic && interpreted.mainTopic !== 'General'
+          ? [interpreted.mainTopic]
+          : undefined;
 
     let items: ExternalEvidenceItem[] = [];
     let correctionCycles = 0;
     let isAdequate = false;
 
-    for (let cycle = 0; cycle <= maxCycles; cycle++) {
-      items = await defaultExternalRetriever.retrieve(currentQuery, currentFilters);
+    if (!options?.skipExternalRetrieval) {
+      let currentQuery = userQuery;
+      let currentFilters: import('@/lib/rag/external-retrieval').ExternalRetrievalFilters = {
+        company: decision.companyTag,
+        topics: topicHints,
+        excludeSlugs: options?.excludeSlugs,
+        limit: 5,
+        minSimilarity: 0.25,
+      };
 
-      // Evaluate coverage and relevance
-      const hasHighRelevance = items.some((item) => item.relevanceScore >= 60);
-      const hasTopicOrCompanyMatch = items.some(
-        (item) =>
-          (decision.companyTag && item.companies.includes(decision.companyTag)) ||
-          item.topics.some((t) => t.toLowerCase().includes(interpreted.mainTopic.toLowerCase())) ||
-          item.problemTitle.toLowerCase().includes(interpreted.mainTopic.toLowerCase())
-      );
+      for (let cycle = 0; cycle <= maxCycles; cycle++) {
+        items = await defaultExternalRetriever.retrieve(currentQuery, currentFilters);
 
-      if (items.length > 0 && (hasHighRelevance || hasTopicOrCompanyMatch)) {
-        isAdequate = true;
-        break;
+        const mainTopicLower = (interpreted.mainTopic || '').toLowerCase();
+        const hasTopicOrCompanyMatch = items.some(
+          (item) =>
+            (decision.companyTag && item.companies.some((c) => c.toLowerCase() === decision.companyTag!.toLowerCase())) ||
+            (topicHints &&
+              topicHints.some((hint) =>
+                item.topics.some((t) => t.toLowerCase().includes(hint.toLowerCase()))
+              )) ||
+            (mainTopicLower !== 'general' &&
+              (item.topics.some((t) => t.toLowerCase().includes(mainTopicLower)) ||
+                item.problemTitle.toLowerCase().includes(mainTopicLower)))
+        );
+
+        const hasHighRelevance = items.some((item) => item.relevanceScore >= 50);
+
+        if (items.length > 0 && (hasTopicOrCompanyMatch || hasHighRelevance)) {
+          isAdequate = true;
+          break;
+        }
+
+        // Only reformulate when we have a real non-"General" topic or weakness hint
+        if (cycle < maxCycles && topicHints && topicHints.length > 0) {
+          correctionCycles++;
+          if (cycle === 0) {
+            currentFilters = {
+              company: undefined,
+              topics: topicHints,
+              excludeSlugs: options?.excludeSlugs,
+              limit: 5,
+              minSimilarity: 0.25,
+            };
+            currentQuery = topicHints.join(' ');
+          } else {
+            currentFilters = {
+              excludeSlugs: options?.excludeSlugs,
+              limit: 5,
+              minSimilarity: 0.30,
+            };
+            currentQuery = topicHints[0]!;
+          }
+        } else {
+          break;
+        }
       }
 
-      // If inadequate and cycles remain, self-correct
-      if (cycle < maxCycles) {
-        correctionCycles++;
-        if (cycle === 0) {
-          // Cycle 1: Broaden search by dropping strict company filter and querying root topic
-          currentFilters = {
-            company: undefined,
-            topics: interpreted.mainTopic ? [interpreted.mainTopic] : undefined,
-            limit: 6,
-          };
-          currentQuery = `${interpreted.mainTopic} algorithm leetcode`;
-        } else if (cycle === 1) {
-          // Cycle 2: Use general algorithm tokens
-          currentFilters = { limit: 6 };
-          currentQuery = `${interpreted.mainTopic}`;
-        }
+      if (!isAdequate) {
+        // Do not return low-confidence unrelated external records
+        items = [];
       }
     }
 
-    // Generate dynamic diagram if requested or if query warrants visual representation
+    // Generate dynamic diagram only when helpful (Interactive Canvas / Mermaid preserved untouched)
     let diagram: StructuredDiagram | null = null;
     if (
       decision.wantsVisualization ||
@@ -163,9 +198,8 @@ export class AdaptiveQueryRouter {
       );
     }
 
-    // Transparent uncertainty notice if evidence was sparse
     let uncertaintyNotice: string | undefined = undefined;
-    if (!isAdequate || items.length === 0) {
+    if (!options?.skipExternalRetrieval && (!isAdequate || items.length === 0)) {
       uncertaintyNotice =
         'Direct external repository records for this exact combination are limited. Providing verified conceptual fundamentals without asserting unverified company interview frequency.';
     } else if (decision.companyTag && items.some((i) => !i.isCompanyVerified)) {

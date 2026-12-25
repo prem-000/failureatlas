@@ -4,6 +4,7 @@ import React from 'react';
 import type { QueryAwareDiagnosis } from '@/types/diagnosis-v2';
 import { DiagnosisStatusLine } from './DiagnosisStatusLine';
 import { ChevronRight } from 'lucide-react';
+import { DiagnosisMarkdown, hasMermaidBlock, stripMarkdownForPreview } from './DiagnosisMarkdown';
 
 export interface ChatMessageV2 {
   id: string;
@@ -25,6 +26,7 @@ export interface ChatBubbleV2Props {
   msg: ChatMessageV2;
   mounted: boolean;
   isActive?: boolean;
+  showInlineDynamic?: boolean;
   onOpenEntry?: (id: string) => void;
   onRetry?: () => void;
 }
@@ -33,6 +35,7 @@ export const ChatBubbleV2: React.FC<ChatBubbleV2Props> = ({
   msg,
   mounted,
   isActive = false,
+  showInlineDynamic = false,
   onOpenEntry,
   onRetry,
 }) => {
@@ -40,8 +43,8 @@ export const ChatBubbleV2: React.FC<ChatBubbleV2Props> = ({
 
   if (isUser) {
     return (
-      <div className="flex flex-col items-end gap-1">
-        <div className="max-w-[85%] px-4 py-2.5 rounded-[16px_16px_4px_16px] bg-[#ff5f52] text-white text-xs leading-relaxed font-normal shadow-sm">
+      <div className="flex flex-col items-end gap-1 min-w-0">
+        <div className="max-w-[85%] px-4 py-2.5 rounded-[16px_16px_4px_16px] bg-[#ff5f52] text-white text-xs leading-relaxed font-normal shadow-sm whitespace-pre-wrap break-words">
           {msg.content}
         </div>
         <span
@@ -55,13 +58,16 @@ export const ChatBubbleV2: React.FC<ChatBubbleV2Props> = ({
   }
 
   const v2 = msg.diagnosisV2;
+  const dynamicHasDiagram =
+    v2?.kind === 'dynamic_query' &&
+    (hasMermaidBlock(v2.explanation) || Boolean(v2.diagram?.mermaidFallback));
 
   return (
-    <div className="flex flex-col items-start gap-1.5 max-w-[85%]">
+    <div className="flex flex-col items-start gap-1.5 max-w-[92%] sm:max-w-[85%] min-w-0">
       {v2 ? (
         <div
           onClick={() => onOpenEntry?.(msg.id)}
-          className={`w-full border rounded-[16px_16px_16px_4px] p-4 text-xs flex flex-col gap-2 shadow-sm transition-all cursor-pointer ${
+          className={`w-full border rounded-[16px_16px_16px_4px] p-4 text-xs flex flex-col gap-2 shadow-sm transition-all cursor-pointer min-w-0 ${
             isActive
               ? 'border-l-4 border-l-[#ff5f52] border-t-[#3f3f46] border-r-[#3f3f46] border-b-[#3f3f46] bg-[#1a1a1e]'
               : 'border-[#27272a] bg-[#18181b] hover:border-[#3f3f46]'
@@ -189,18 +195,36 @@ export const ChatBubbleV2: React.FC<ChatBubbleV2Props> = ({
           {/* Mode 6: DYNAMIC QUERY */}
           {v2.kind === 'dynamic_query' && (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-semibold text-[#f4f4f5] text-sm">
                   {v2.title}
                 </div>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#ff5f52]/15 text-[#ff5f52] border border-[#ff5f52]/30 uppercase">
-                  {v2.route.replace('_', ' ')}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {dynamicHasDiagram && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#18222f] text-[#38bdf8] border border-[#38bdf8]/30">
+                      Mermaid
+                    </span>
+                  )}
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#ff5f52]/15 text-[#ff5f52] border border-[#ff5f52]/30 uppercase">
+                    {v2.route.replace('_', ' ')}
+                  </span>
+                </div>
               </div>
-              <div className="text-[#a1a1aa] text-xs line-clamp-2 leading-relaxed">
-                {v2.explanation}
-              </div>
-              <div className="mt-1 flex items-center justify-between text-xs">
+
+              {showInlineDynamic ? (
+                <div
+                  className="pt-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <DiagnosisMarkdown content={v2.explanation} className="text-xs" />
+                </div>
+              ) : (
+                <div className="text-[#a1a1aa] text-xs line-clamp-2 leading-relaxed">
+                  {stripMarkdownForPreview(v2.explanation)}
+                </div>
+              )}
+
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[11px] text-[#71717a]">
                   {v2.historicalEvidence?.length > 0
                     ? `${v2.historicalEvidence.length} RAG case${v2.historicalEvidence.length > 1 ? 's' : ''} evaluated`
@@ -216,14 +240,13 @@ export const ChatBubbleV2: React.FC<ChatBubbleV2Props> = ({
             </>
           )}
         </div>
-      ) : (
-        // Plain non-clickable bubble for legacy/welcome text
-        <div className={`px-4 py-3 rounded-[16px_16px_16px_4px] border text-xs leading-relaxed whitespace-pre-wrap ${
-          msg.isError
-            ? 'bg-rose-950/20 border-rose-900/40 text-rose-300'
-            : 'bg-[#1e1e1e] border-[#2a2a2a] text-[#e4e4e7]'
-        }`}>
+      ) : msg.isError ? (
+        <div className="px-4 py-3 rounded-[16px_16px_16px_4px] border text-xs leading-relaxed whitespace-pre-wrap break-words bg-rose-950/20 border-rose-900/40 text-rose-300">
           {msg.content}
+        </div>
+      ) : (
+        <div className="w-full px-4 py-3 rounded-[16px_16px_16px_4px] border bg-[#1e1e1e] border-[#2a2a2a] text-[#e4e4e7] min-w-0">
+          <DiagnosisMarkdown content={msg.content || ''} className="text-xs" />
         </div>
       )}
 

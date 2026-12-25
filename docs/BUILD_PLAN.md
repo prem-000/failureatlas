@@ -425,3 +425,25 @@ Before moving to Phase 2, verify ALL of these work:
 Start with **Phase 1A** and work sequentially through the checklist. Use the exact prompts provided for each component. Reference the documentation files for detailed specifications. Verify each checkpoint before proceeding.
 
 **Ready to build?** Begin with Phase 1A — Project Scaffold & Config.
+
+
+---
+
+## Diagnosis Decision Engine v2.2 & Evaluation Milestones (Completed)
+
+Implemented and verified alongside the existing Next.js + Neon PostgreSQL + Prisma + pgvector + Upstash Redis + Groq architecture:
+- ✅ **History Validation Gate** (`src/lib/diagnosis/history-gate.ts`): Enforces authenticated `SubmissionEvent` eligibility before embeddings/LLM/external calls; distinguishes `no_history` vs `DatabaseGateError` (HTTP `503`).
+- ✅ **Problem Entity Resolution** (`src/lib/diagnosis/problem-resolver.ts`): Platform ID, slug, exact/fuzzy title, conversation context, and `student_attempted` vs `external_unattempted` separation.
+- ✅ **Diagnosis Decision Engine** (`src/lib/diagnosis/decision-engine.ts`): 10 canonical intents, mixed-intent support, deterministic-first routing with selective Groq fallback.
+- ✅ **Retrieval Intelligence & Evidence Gate** (`src/lib/rag/retrieval-algorithms.ts`, `src/lib/diagnosis/evidence-validator.ts`): Zero-mean signed hashing, BM25, RRF, MMR, adaptive thresholds, prompt-injection defense, boilerplate HTML stripping (`playwright-extractor.ts`), and conditional frontend rendering.
+- ✅ **Regression & Benchmark Verification**: Full isolated test suite in `tests/diagnosis-decision-engine.test.ts` and measured report in `docs/DIAGNOSIS_EVALUATION_REPORT.md` + `docs/DIAGNOSIS_DECISION_ENGINE.md`.
+
+
+---
+
+## Memory-Augmented Hybrid RAG Three-Phase Roadmap
+
+See [MEMORY_INTEGRATION_PLAN.md](MEMORY_INTEGRATION_PLAN.md) for the full checklist:
+1. **Phase 1 — Memory Foundation**: Audit, Mem0 OSS compatibility check (`NativeNeonMemoryAdapter` chosen), reversible `pgvector` SQL migrations, opt-in privacy & tombstone lifecycle, authenticated `/api/memory*` APIs, durable `MemoryUpdateJob` queue.
+2. **Phase 2 — Hybrid RAG Upgrade**: Server-side mandatory `NO_HISTORY` gate across all 3 AI endpoints, concurrent retrieval branches, query rewriter, weighted RRF fusion, context compression, prompt injection fencing, and Diagnosis UI updates.
+3. **Phase 3 — Learning Intelligence**: BKT mastery with uncertainty (`concept_mastery`), SM-2 spaced repetition recommendations, Settings & Diagnosis Memory Management UI, 4-variant benchmark (`scripts/benchmark-memory-rag.ts`), and documentation/diagram updates.

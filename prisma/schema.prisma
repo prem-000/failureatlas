@@ -33,6 +33,12 @@ model User {
   emailLogs              EmailLog[]
   notificationPreference NotificationPreference?
   replaySessions         ReplaySession[]
+  studentMemories        StudentMemory[]
+  memorySettings         MemorySettings?
+  memoryEvidences        MemoryEvidence[]
+  conceptMasteries       ConceptMastery[]
+  memoryUpdateJobs       MemoryUpdateJob[]
+  memoryAudits           MemoryAudit[]
 
   @@map("users")
 }
@@ -798,5 +804,142 @@ model IngestionJob {
   @@index([sourceId])
   @@index([status])
   @@map("ingestion_jobs")
+}
+
+// ─── Memory-Augmented Hybrid RAG & BKT Learning Intelligence ─────────────────
+
+model StudentMemory {
+  id              String                       @id @default(cuid())
+  userId          String
+  memoryType      String // 'short_term' | 'episodic' | 'semantic' | 'procedural' | 'preference' | 'progress'
+  content         String                       @db.Text
+  normalizedKey   String
+  metadata        Json                         @default("{}")
+  confidence      Float                        @default(0.8)
+  importance      Float                        @default(0.5)
+  source          String // 'submission' | 'diagnosis' | 'chat' | 'user_correction' | 'bkt'
+  sourceId        String?
+  embeddingModel  String                       @default("signed-feature-1536")
+  embeddingVector Unsupported("vector(1536)")?
+  lastAccessedAt  DateTime                     @default(now())
+  accessCount     Int                          @default(0)
+  isDeleted       Boolean                      @default(false)
+  deletedAt       DateTime?
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+  user            User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  evidences       MemoryEvidence[]
+
+  @@index([userId, isDeleted, memoryType])
+  @@index([userId, normalizedKey])
+  @@index([userId, updatedAt])
+  @@map("student_memories")
+}
+
+model MemorySettings {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  memoryEnabled     Boolean   @default(false)
+  shortTermEnabled  Boolean   @default(true)
+  episodicEnabled   Boolean   @default(true)
+  semanticEnabled   Boolean   @default(true)
+  proceduralEnabled Boolean   @default(true)
+  preferenceEnabled Boolean   @default(true)
+  progressEnabled   Boolean   @default(true)
+  retentionDays     Int       @default(180)
+  consentGivenAt    DateTime?
+  consentVersion    String    @default("v1")
+  lastDeletedAllAt  DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("memory_settings")
+}
+
+model MemoryEvidence {
+  id           String        @id @default(cuid())
+  memoryId     String
+  userId       String
+  evidenceType String // 'submission' | 'diagnosis' | 'failure_explanation' | 'code_diff' | 'user_statement' | 'bkt_observation'
+  sourceId     String
+  problemSlug  String?
+  verdict      String?
+  summary      String        @db.Text
+  confidence   Float         @default(0.8)
+  createdAt    DateTime      @default(now())
+  memory       StudentMemory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId])
+  @@index([userId, sourceId])
+  @@map("memory_evidence")
+}
+
+model ConceptMastery {
+  id                      String    @id @default(cuid())
+  userId                  String
+  conceptSlug             String
+  conceptName             String
+  pKnown                  Float     @default(0.25)
+  pInit                   Float     @default(0.25)
+  pLearn                  Float     @default(0.15)
+  pGuess                  Float     @default(0.20)
+  pSlip                   Float     @default(0.10)
+  uncertainty             Float     @default(0.75)
+  observationCount        Int       @default(0)
+  correctCount            Int       @default(0)
+  incorrectCount          Int       @default(0)
+  lastObservationAt       DateTime?
+  lastObservationSourceId String?
+  nextReviewAt            DateTime?
+  intervalDays            Int       @default(1)
+  easeFactor              Float     @default(2.5)
+  repetitions             Int       @default(0)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, conceptSlug])
+  @@index([userId, nextReviewAt])
+  @@index([userId, pKnown])
+  @@map("concept_mastery")
+}
+
+model MemoryUpdateJob {
+  id             String    @id @default(cuid())
+  userId         String
+  idempotencyKey String    @unique
+  jobType        String // 'extract_from_chat' | 'extract_from_submission' | 'bkt_update' | 'consolidate'
+  status         String    @default("pending") // 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled'
+  payload        Json      @default("{}")
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3)
+  lastError      String?
+  runAfter       DateTime  @default(now())
+  lockedAt       DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, runAfter])
+  @@map("memory_update_jobs")
+}
+
+model MemoryAudit {
+  id         String   @id @default(cuid())
+  userId     String
+  memoryId   String?
+  action     String // 'opt_in' | 'opt_out' | 'create' | 'update' | 'correct' | 'delete' | 'delete_all' | 'retrieve' | 'skip_tombstone'
+  memoryType String?
+  actor      String   @default("system") // 'student' | 'system' | 'worker'
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("memory_audits")
 }
 

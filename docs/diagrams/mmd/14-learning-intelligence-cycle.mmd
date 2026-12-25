@@ -1,0 +1,9 @@
+flowchart LR
+    SUB["Verified Coding Submission\n(Accepted / Failed)"] --> OBS["BKT Observation Update\nsrc/lib/intelligence/knowledge-tracing.ts"]
+    OBS --> DB[("concept_mastery\npKnown, uncertainty,\nnextReviewAt, intervalDays")]
+    DB --> SM2["SM-2 Spaced Repetition\nsrc/lib/practice-queue/sm2.ts"]
+    SM2 --> REC["Priority Practice Recommendations\nsrc/lib/intelligence/recommendations.ts"]
+    DB --> DIAG["AI Diagnosis Context\n(Mastery +/- Uncertainty)"]
+    REC --> UI["Settings / Diagnosis Mastery UI"]
+    UI --> NEXT["Student Practices Next Problem"]
+    NEXT --> SUB

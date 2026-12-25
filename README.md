@@ -239,3 +239,31 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more informa
   <br/>
   <sub>⭐ Star this repo if Praxis helped you level up!</sub>
 </p>
+
+
+---
+
+## 🧠 Diagnosis Decision Engine & Evidence Retrieval Pipeline (v2.2)
+
+Praxis Diagnosis Chat routes student queries through a strict deterministic-first **Decision Engine** (`src/lib/diagnosis/`) backed by **Neon PostgreSQL + Prisma + pgvector**, **Upstash Redis**, and **Groq** (`qwen/qwen3.8-27b`):
+
+1. **Mandatory History Validation Gate**: Blocks AI generation, embeddings, and external research for students with zero coding submissions (returning HTTP `503` separately on database errors).
+2. **Problem Entity Resolution**: Matches platform IDs (`#322`), slugs, exact/fuzzy titles, and conversation context while strictly isolating student submissions (`SubmissionEvent` filtered by `userId`) from unattempted external catalog problems.
+3. **Gated Hybrid Retrieval**: Combines Okapi BM25, zero-mean signed cosine / `pgvector`, Reciprocal Rank Fusion (RRF), Maximal Marginal Relevance (MMR), and adaptive thresholds—invoking external GitHub/CSV datasets or DuckDuckGo/Playwright research **only** when justified by intent.
+4. **Evidence Relevance Gate & Conditional UI**: Rejects cross-student records, high-similarity distractors without concept overlap, navigation/promo web boilerplate, unsafe URLs, and prompt injections, while separating Verified Facts, Diagnostic Hypotheses, and Recommended Problems in Diagnosis Chat.
+
+- Architecture & Mermaid Diagrams: [`docs/DIAGNOSIS_DECISION_ENGINE.md`](docs/DIAGNOSIS_DECISION_ENGINE.md), [`docs/diagrams/mmd/diagnosis-decision-engine.mmd`](docs/diagrams/mmd/diagnosis-decision-engine.mmd), [`docs/diagrams/mmd/evidence-validation-pipeline.mmd`](docs/diagrams/mmd/evidence-validation-pipeline.mmd)
+- Measured Evaluation Report: [`docs/DIAGNOSIS_EVALUATION_REPORT.md`](docs/DIAGNOSIS_EVALUATION_REPORT.md)
+- Regression Suite: `.\node_modules\.bin\tsx.cmd tests/diagnosis-decision-engine.test.ts`
+
+
+---
+
+## 🧠 Memory-Augmented Hybrid RAG & Learning Intelligence (v2.3)
+
+- **Mandatory No-History Gate**: New accounts without an eligible coding submission receive a deterministic `NO_HISTORY` notice and `/problems` link across all AI endpoints (`0` LLM/embedding/memory/RAG calls).
+- **Opt-In Persistent Memory**: Powered by `NativeNeonMemoryAdapter` on **Neon PostgreSQL + `pgvector 0.8.6`** (`vector(1536)` + partial HNSW index) with zero extra hosting cost, secret/PII/injection filtering, deletion tombstones, and strict per-student isolation.
+- **Hybrid RAG Upgrade**: Concurrent retrieval branches, conversational query rewriting, provenance-preserving RRF fusion, exponential decay + MMR ranking, and bounded context compression.
+- **Bayesian Knowledge Tracing & Spaced Repetition**: Per-concept mastery with explicit uncertainty and SM-2 revision intervals via `/api/intelligence/mastery`.
+
+See [docs/MEMORY_ARCHITECTURE.md](docs/MEMORY_ARCHITECTURE.md), [docs/MEMORY_SCHEMA.md](docs/MEMORY_SCHEMA.md), [docs/MEMORY_PRIVACY.md](docs/MEMORY_PRIVACY.md), [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md), and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

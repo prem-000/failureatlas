@@ -450,3 +450,54 @@ node --inspect apps/web/server.js
 ```
 
 This setup provides a complete local development environment for Praxis with all necessary Growth Opportunities, proper configuration, and debugging capabilities.
+
+
+---
+
+## Updated Configuration, Runtime Stack & Regression Verification
+
+> **Note on Legacy Setup References**: Neo4j is not required or used by the application; the Failure Intelligence Graph runs directly on PostgreSQL (Neon) + Prisma + `pgvector`.
+
+### Environment Variables Used by Diagnosis Engine v2.2
+- `DATABASE_URL` / `DIRECT_URL`: Neon PostgreSQL connection strings (with `pgvector` extension enabled).
+- `GROQ_API_KEY` (and optional `GROQ_API_KEY_1..N`): Groq inference keys (`GROQ_MODEL` defaults to `qwen/qwen3.8-27b`, with automatic fallback across `openai/gpt-oss-20b` / `llama-3.3-70b-versatile`).
+- `HUGGINGFACE_API_KEY` *(optional)*: When absent or rate-limited, embeddings deterministically fall back to zero-mean signed feature hashing (`computeSignedFeatureVector`) without incurring paid services.
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` *(optional)*: Distributed caching & rate limiting.
+- `NEXTAUTH_SECRET`, `JWT_SECRET`: Authentication session verification.
+
+### Verification Commands (Windows PowerShell)
+```powershell
+# TypeScript verification
+.\node_modules\.bin\tsc.cmd --noEmit
+
+# Decision Engine & Evidence Validation regression suite (isolated mocked fixtures)
+.\node_modules\.bin\tsx.cmd tests/diagnosis-decision-engine.test.ts
+
+# Existing Diagnosis & RAG suites
+.\node_modules\.bin\tsx.cmd tests/query-aware-diagnosis.test.ts
+.\node_modules\.bin\tsx.cmd tests/agentic-rag-engine.test.ts
+.\node_modules\.bin\tsx.cmd tests/praxis-dynamic-diagnosis.test.ts
+.\node_modules\.bin\tsx.cmd tests/adaptive-dsa-system.test.ts
+.\node_modules\.bin\tsx.cmd scripts/run-diagnosis-evaluation.ts
+```
+
+
+---
+
+## Memory-Augmented Hybrid RAG & Neon pgvector Configuration
+
+- **No Neo4j, Docker server, or paid Redis hosting required** for memory or learning intelligence; all state resides in **Neon PostgreSQL + `pgvector 0.8.6`**.
+- **Key environment variables**:
+  - `DATABASE_URL` — Neon PostgreSQL pooled connection string (`sslmode=require`)
+  - `ENABLE_PERSONAL_MEMORY` — Global kill-switch (default `true`; per-student opt-in defaults to `false`)
+  - `MEMORY_RETRIEVAL_TIMEOUT_MS` — Retrieval timeout budget in ms (default `1200`; tighten to `450` on same-region Vercel/Neon)
+  - `USE_MOCK_EMBEDDINGS` — `true` for zero-cost deterministic 1536-dim signed feature hashing
+  - `CRON_SECRET` — Bearer secret protecting `/api/cron/memory-jobs`
+- **Safe Migrations** (never run `prisma migrate dev` against live Neon DB lacking `_prisma_migrations`):
+  ```bash
+  npx prisma validate
+  npx tsx scripts/verify-memory-migrations.ts          # test UP + vector + DOWN in praxis_mig_test
+  npx tsx scripts/verify-memory-migrations.ts --apply  # apply additive tables/indexes to public
+  npx prisma generate
+  ```
+- See [DEPLOYMENT.md](DEPLOYMENT.md) for Vercel deployment and rollback steps.

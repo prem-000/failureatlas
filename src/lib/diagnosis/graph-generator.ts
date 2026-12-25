@@ -11,7 +11,6 @@
 
 import {
   type StructuredDiagram,
-  type DiagramType,
   type DiagramNode,
   type DiagramEdge,
   type SimulationStep,
@@ -439,7 +438,7 @@ export class DynamicGraphGenerator {
         id: 'client_ui',
         label: 'Client / Web UI',
         type: 'start_end',
-        explanation: 'Praxis Next.js Diagnosis Chat & Graph Canvas (ReactFlow / Mermaid).',
+        explanation: 'Praxis Next.js Diagnosis Chat (Mermaid) & Graph Explorer (ReactFlow).',
         complexity: 'Edge Tier',
       },
       {
@@ -724,14 +723,25 @@ export class DynamicGraphGenerator {
     return 'https://github.com/azl397985856/leetcode';
   }
 
+  private static escapeMermaidText(raw: string): string {
+    return (raw || '')
+      .replace(/\r?\n/g, ' ')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&/g, 'and')
+      .replace(/["'`[\](){}|<>#;%\\]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   private static generateMermaidRadial(topic: string, nodes: DiagramNode[], edges: DiagramEdge[]): string {
     const lines = ['flowchart TD'];
     nodes.forEach((n) => {
-      const sanitized = n.label.replace(/["\(\)\[\]]/g, '');
+      const sanitized = this.escapeMermaidText(n.label);
       lines.push(`  ${n.id}["${sanitized}"]`);
     });
     edges.forEach((e) => {
-      lines.push(`  ${e.source} -->|${e.label || ''}| ${e.target}`);
+      const cleanEdgeLabel = this.escapeMermaidText(e.label || '');
+      lines.push(cleanEdgeLabel ? `  ${e.source} -->|${cleanEdgeLabel}| ${e.target}` : `  ${e.source} --> ${e.target}`);
     });
     return lines.join('\n');
   }
@@ -739,7 +749,7 @@ export class DynamicGraphGenerator {
   private static generateMermaidTree(nodes: DiagramNode[], edges: DiagramEdge[]): string {
     const lines = ['flowchart TD'];
     nodes.forEach((n) => {
-      const sanitized = n.label.replace(/["\(\)\[\]]/g, '');
+      const sanitized = this.escapeMermaidText(n.label);
       lines.push(`  ${n.id}["${sanitized}"]`);
     });
     edges.forEach((e) => {
@@ -751,11 +761,12 @@ export class DynamicGraphGenerator {
   private static generateMermaidArchitecture(nodes: DiagramNode[], edges: DiagramEdge[]): string {
     const lines = ['flowchart TD'];
     nodes.forEach((n) => {
-      const sanitized = n.label.replace(/["\(\)\[\]]/g, '');
+      const sanitized = this.escapeMermaidText(n.label);
       lines.push(`  ${n.id}["${sanitized}"]`);
     });
     edges.forEach((e) => {
-      lines.push(`  ${e.source} ==>|${e.label || ''}| ${e.target}`);
+      const cleanEdgeLabel = this.escapeMermaidText(e.label || '');
+      lines.push(cleanEdgeLabel ? `  ${e.source} ==>|${cleanEdgeLabel}| ${e.target}` : `  ${e.source} ==> ${e.target}`);
     });
     return lines.join('\n');
   }

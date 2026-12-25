@@ -52,6 +52,10 @@ export function useDiagnosisData() {
     retryable?: boolean;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [noHistoryNotice, setNoHistoryNotice] = useState<{
+    message: string;
+    practiceUrl: string;
+  } | null>(null);
   const [lastResult, setLastResult] = useState<DiagnosisData | null>(null);
   const [latestSubmissionId, setLatestSubmissionId] = useState<string | null>(null);
 
@@ -59,17 +63,54 @@ export function useDiagnosisData() {
   const currentStageRef = useRef<DiagnosisStage | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load entries from sessionStorage on mount
+  // Load saved entries & restore chat bubbles (including inline Mermaid explanations) from sessionStorage on mount
   useEffect(() => {
     try {
       const stored = sessionStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
+        if (Array.isArray(parsed) && parsed.length > 0) {
           setEntries(parsed);
-          if (parsed.length > 0) {
-            setActiveId(parsed[parsed.length - 1].id);
+          setActiveId(parsed[parsed.length - 1].id);
+
+          const restoredMessages: DiagnosisMessage[] = [INITIAL_MESSAGE];
+          for (const entry of parsed as DiagnosisEntry[]) {
+            if (!entry || !entry.id || !entry.query) continue;
+            const entryTime = new Date(entry.createdAt || Date.now());
+            restoredMessages.push({
+              id: `user-${entry.id}`,
+              role: 'user',
+              content: entry.query,
+              timestamp: entryTime,
+            });
+            if (entry.result) {
+              const fallbackText =
+                entry.result.kind === 'dynamic_query'
+                  ? entry.result.explanation
+                  : entry.result.kind === 'code_review' || entry.result.kind === 'submission_review'
+                    ? entry.result.verdict
+                    : 'message' in entry.result && typeof entry.result.message === 'string'
+                      ? entry.result.message
+                      : undefined;
+              restoredMessages.push({
+                id: entry.id,
+                role: 'assistant',
+                content: fallbackText,
+                diagnosisV2: entry.result,
+                timestamp: entryTime,
+              });
+            } else if (entry.error) {
+              restoredMessages.push({
+                id: entry.id,
+                role: 'assistant',
+                content: `Failed at ${entry.error.stage}: ${entry.error.message}`,
+                timestamp: entryTime,
+                isError: true,
+                error: entry.error,
+              });
+            }
           }
+          setMessages(restoredMessages);
         }
       }
     } catch {
@@ -221,6 +262,22 @@ export function useDiagnosisData() {
                   const diagV2: QueryAwareDiagnosis | undefined =
                     event.diagnosisV2 || event.data?.diagnosisV2;
 
+                  if (
+                    event.status === 'NO_HISTORY' ||
+                    event.code === 'NO_HISTORY' ||
+                    (diagV2?.kind === 'dynamic_query' && diagV2.historyState === 'no_history')
+                  ) {
+                    setNoHistoryNotice({
+                      message:
+                        event.message ||
+                        event.content ||
+                        'You do not have any coding practice history yet. Complete a coding problem and submit your solution to unlock AI Chat and Failure Diagnosis.',
+                      practiceUrl: event.practiceUrl || '/problems',
+                    });
+                  } else {
+                    setNoHistoryNotice(null);
+                  }
+
                   const assistantMsgId = generateId();
 
                   if (diagV2) {
@@ -351,8 +408,17 @@ export function useDiagnosisData() {
           const finalElapsed = Date.now() - startTime;
           setElapsedMs(finalElapsed);
 
-          if (!json.success && json.error) {
+          if (json.status === 'NO_HISTORY' || json.code === 'NO_HISTORY') {
+            setNoHistoryNotice({
+              message:
+                json.message ||
+                'You do not have any coding practice history yet. Complete a coding problem and submit your solution to unlock AI Chat and Failure Diagnosis.',
+              practiceUrl: json.practiceUrl || '/problems',
+            });
+          } else if (!json.success && json.error) {
             throw new Error(json.error.message || 'Failed to generate diagnosis');
+          } else {
+            setNoHistoryNotice(null);
           }
 
           const diagV2: QueryAwareDiagnosis | undefined =
@@ -458,6 +524,7 @@ export function useDiagnosisData() {
     isLoading,
     errorState,
     error: errorState,
+    noHistoryNotice,
     retryLastQuery,
     currentEvidence: lastResult,
     lastResult,

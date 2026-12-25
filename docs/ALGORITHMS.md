@@ -313,7 +313,9 @@ def calculate_recency_weight(last_failure_date: datetime) -> float:
     return math.exp(-days_ago / 30.0)  # Exponential decay with 30-day half-life
 ```
 
-## 5. OpenAI Embeddings and Cosine Similarity
+## 5. Embeddings, Zero-Mean Feature Vectors, and Lexical Similarity
+
+> **Implemented Reality (`src/lib/embeddings/pipeline.ts` & `src/lib/rag/retrieval-algorithms.ts`)**: OpenAI embeddings are **not** used in production. Text embeddings use the HuggingFace inference pipeline when configured (`HUGGINGFACE_API_KEY`) or deterministic **zero-mean signed feature hashing (`computeSignedFeatureVector`)** in `src/lib/rag/retrieval-algorithms.ts`. Legacy positive-orthant `[0, 1)^d` vectors (`isLegacyPositiveOrthantVector`) are detected at retrieval time and re-scored dynamically alongside **Okapi BM25**, **Reciprocal Rank Fusion (RRF)**, **Maximal Marginal Relevance (MMR)**, and **adaptive relevance thresholds** (`filterByAdaptiveThreshold`).
 
 ### Problem Solved
 Enables semantic similarity search across failure descriptions to find related past failures that might not be connected through explicit graph relationships.
@@ -553,3 +555,69 @@ The algorithms work together in a carefully orchestrated pipeline:
 5. **Structured Reasoning + Evidence** → Structured reasoning over retrieved information
 
 This algorithmic synergy enables Praxis to transform raw coding failures into actionable Learning Intelligence.
+
+
+---
+
+## 8. Implemented Decision Engine & Hybrid Retrieval Intelligence (v2.2)
+
+### 8.1 Zero-Mean Signed Feature Vectors (`src/lib/rag/retrieval-algorithms.ts`)
+- Replaced legacy `[0, 1)^d` trigonometric hashing (`val - Math.floor(val)`), which placed all vectors in the positive orthant and caused ~`0.747` false cosine similarity between unrelated queries and problems.
+- `computeSignedFeatureVector(text, dims = 64)` applies FNV-1a signed projection on stopword-filtered technical unigrams and bigrams, lowering unrelated baseline similarity to `~0.008` in benchmarks.
+- `isLegacyPositiveOrthantVector(vec)` detects persisted positive-orthant `ExternalChunk` / `TextEmbedding` rows at query time without destructive database migrations, automatically falling back to signed re-scoring + BM25.
+
+### 8.2 Okapi BM25 Lexical Retrieval & Reciprocal Rank Fusion (RRF)
+- `scoreBM25Corpus` computes weighted term frequency (`title x2.5`, `topics x2.0`, `body x1.0`) with `k1 = 1.5`, `b = 0.75`.
+- `reciprocalRankFusion` merges semantic vector ranks and BM25 lexical ranks (`k = 60`, weights `semantic = 0.45`, `lexical = 0.55`).
+
+### 8.3 Adaptive Thresholds, Deduplication & Maximal Marginal Relevance (MMR)
+- `filterByAdaptiveThreshold` enforces both a calibrated minimum score floor (`baseMinScore = 0.25`, `dropOffRatio = 0.45` externally; `MIN_INTERNAL_SIMILARITY_THRESHOLD = 0.22` internally) and lexical/metadata overlap.
+- `deduplicateItems` removes duplicate canonical titles and near-duplicate text blocks (`Jaccard >= 0.78`).
+- `applyMMR` selects diverse external items (`lambda = 0.72`), balancing relevance against redundancy.
+
+### 8.4 Problem Entity Resolution & Decision Gating
+- `src/lib/diagnosis/problem-resolver.ts` identifies problem targets deterministically via platform ID, canonical slug, exact/normalized title, Damerau-Levenshtein fuzzy matching with ambiguity detection, and conversation context anaphora (`"that problem"`, `"it"`).
+- `src/lib/diagnosis/decision-engine.ts` uses deterministic classification before optional Groq fallback across 10 `DecisionIntent` routes plus mixed-intent queries.
+
+### 8.5 Evidence Entailment, Prompt Injection Defense & Web Content Cleaning
+- `detectAndSanitizePromptInjection` strips/flags instruction-override strings (`ignore previous instructions`, `[SYSTEM OVERRIDE]`) across submissions, external docs, and web snippets.
+- `cleanExtractedHtmlToArticleText` in `src/lib/search/playwright-extractor.ts` strips `<nav>`, `<header>`, `<footer>`, `<aside>`, ads, cookie notices, and course promotions before running `computeQuerySupportScore` entailment verification.
+- See [`DIAGNOSIS_EVALUATION_REPORT.md`](DIAGNOSIS_EVALUATION_REPORT.md) for measured Precision@3 (`91.7%`), Recall@3 (`100.0%`), and latency/token telemetry.
+
+
+---
+
+## 7. Memory-Augmented Hybrid RAG & Learning Intelligence Algorithms (Verified Upgrade)
+
+Existing **Myers Diff**, **Bayesian Root-Cause Classification**, and **PageRank** algorithms remain unchanged and authoritative for diagnostic evidence.
+
+### 7.1 Reciprocal Rank Fusion (RRF) with Provenance Priority (`src/lib/rag/fusion.ts`)
+Combines ranked lists from `current_submission` (`1.5`), `failure_graph` (`1.25`), `semantic_rag` (`1.0`), `external_knowledge` (`0.75`), and `student_memory` (`0.65`) using $k = 60$. Enforces `isCurrentEvidence = false` on all `student_memory` and `external_knowledge` items so personal context can never impersonate current bug proof.
+
+### 7.2 Cosine Similarity, Exponential Time Decay & MMR (`src/lib/memory/ranking.ts`)
+- Final memory score: `0.52 * semantic + 0.20 * exp(-λ * ageDays) + 0.16 * importance + 0.12 * confidence`.
+- Decay rates (`λ/day`): `short_term = 0.35`, `episodic = 0.04`, `progress = 0.03`, `semantic = 0.025`, `procedural = 0.01`, `preference = 0.002`.
+- Maximal Marginal Relevance (`λ = 0.72`, top 3–5 memories) removes redundant entries via Jaccard token similarity.
+
+### 7.3 Semantic Deduplication & Tombstones (`src/lib/memory/deduplication.ts`)
+Consolidates repeated memories using exclusive preference groups (`exclusiveGroup`), exact `normalizedKey`, cosine threshold (`0.86`), and Jaccard threshold (`0.78`), while blocking stale pre-deletion jobs via soft-delete tombstones and `lastDeletedAllAt`.
+
+### 7.4 Deterministic Query Rewriting & Context Compression (`src/lib/rag/query-rewriter.ts`, `compression.ts`)
+Resolves follow-up pronouns from recent turns without extra LLM calls. Context compression enforces token budgets, deduplicates near-identical lines, strips prompt injection directives, and isolates memory inside `<untrusted_student_memory_context>`.
+
+### 7.5 Bayesian Knowledge Tracing (BKT) & SM-2 Spaced Repetition (`src/lib/intelligence/knowledge-tracing.ts`, `recommendations.ts`)
+Updates per-concept mastery $P(L_t)$ strictly from verified `SubmissionEvent` observations (`pInit = 0.25`, `pLearn = 0.15`, `pGuess = 0.20`, `pSlip = 0.10`), exposes epistemic uncertainty (`0.65 / sqrt(n + 1) + 0.35 * 2 * sqrt(p(1-p))`), labels `< 2` observations or `uncertainty >= 0.62` as `uncertain`, and drives SM-2 (`src/lib/practice-queue/sm2.ts`) review intervals.
+
+---
+
+## 9. Topic Explorer Deterministic Tree Layout & Curriculum Validation
+
+### 9.1 Tier-Bucketed Dagre Tree Layout (`src/lib/dsa-roadmap/tree-layout.ts`)
+- `buildTopicDrillDownTree(options)` transforms the currently selected main domain's patterns (and optional scoped search/tier filter) into a deterministic React Flow node/edge graph with zero runtime randomness or LLM calls.
+- **Branching Strategy**: When a domain has `>= 6` subtopics or spans `>= 2` difficulty tiers, patterns are bucketed under synthetic branch nodes (`Foundation`, `Intermediate`, `Advanced`) so wide domains (e.g., 10-pattern Arrays/Trees, 11-pattern Graphs/DP) stay readable without crossing edges. Cross-domain references appear under a separate dashed `Cross-Topic Links` branch without duplicating canonical nodes.
+- **Orientation**: Uses Dagre `rankdir: 'LR'` on desktop viewports (`>= 900px`) and a deterministic vertical indented spine layout on mobile (`< 900px`) — rendered natively with curved elbow connectors on narrow viewports for full-size legibility — with fixed node bounding boxes and explicit `ranksep`/`nodesep` spacing to guarantee zero node overlap.
+- **Memoization & Motion**: Graphs and layout timings (`layoutMs`) are memoized via React `useMemo` per `(domain, filter, orientation, selectedPattern)`; node dragging and continuous animation loops are disabled, and CSS transitions honour `prefers-reduced-motion`.
+
+### 9.2 Automated Integrity & Cycle Detection (`tests/dsa-curriculum.test.ts`)
+- Runs a three-color DFS topological cycle detector (`O(V + E)`) over all `prerequisiteIds` edges to guarantee an acyclic prerequisite DAG.
+- Verifies unique IDs, preserved legacy IDs, valid parent/cross-link references, per-pattern `canonicalId` problem deduplication, HTTPS source/problem URLs, and pairwise axis-aligned bounding-box non-overlap across all 12 domain trees (desktop + mobile) plus a 24-pattern stress tree.

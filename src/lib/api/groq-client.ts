@@ -1,10 +1,12 @@
 /**
  * src/lib/api/groq-client.ts
  * Centralized Groq API client with support for multi-key chaining,
- * rate limit handling, failover, least-used selection, and exponential backoff.
+ * rate limit handling, fast model-not-found failover, least-used selection,
+ * exponential backoff, and request-scoped telemetry tracking.
  */
 
 import { fetch } from 'next/dist/compiled/@edge-runtime/primitives';
+import { recordLlmCall } from '@/lib/diagnosis/telemetry';
 
 interface KeyConfig {
   key: string;
@@ -14,22 +16,44 @@ interface KeyConfig {
   cooldownUntil: number;
 }
 
+const FALLBACK_MODELS = [
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-20b',
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+];
+
+export type MockGroqHandler = (payload: {
+  messages: Array<{ role: string; content: string }>;
+  temperature?: number;
+  response_format?: { type: 'json_object' };
+  model?: string;
+}) => Promise<{ content: string; keyUsed: string }>;
+
 class MultiKeyGroqClient {
   private keys: KeyConfig[] = [];
   private currentKeyIndex = 0;
   private maxRetries = 3;
   private timeoutMs = 30000;
   private strategy: 'round-robin' | 'failover' | 'least-used' = 'round-robin';
-  private defaultModel = process.env.GROQ_MODEL || 'llama-3.1-8b-instant';
+  private defaultModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
+  private unsupportedModels = new Set<string>();
+  private mockHandler: MockGroqHandler | null = null;
 
   constructor() {
     this.initKeys();
     this.loadConfig();
   }
 
+  /**
+   * Optional test hook for deterministic regression testing without external calls.
+   */
+  public setMockHandler(handler: MockGroqHandler | null) {
+    this.mockHandler = handler;
+  }
+
   private initKeys() {
     this.keys = [];
-    // Load numbered keys: GROQ_API_KEY_1, GROQ_API_KEY_2, etc.
     let index = 1;
     while (true) {
       const keyVal = process.env[`GROQ_API_KEY_${index}`];
@@ -44,7 +68,6 @@ class MultiKeyGroqClient {
       index++;
     }
 
-    // Fallback to standard GROQ_API_KEY if no numbered keys exist
     const fallbackKey = process.env.GROQ_API_KEY;
     if (this.keys.length === 0 && fallbackKey && fallbackKey !== 'your_groq_key_here') {
       this.keys.push({
@@ -81,9 +104,6 @@ class MultiKeyGroqClient {
     }
   }
 
-  /**
-   * Recovers cooldown keys if the cooldown duration has passed.
-   */
   private checkCooldowns() {
     const now = Date.now();
     for (const key of this.keys) {
@@ -94,9 +114,6 @@ class MultiKeyGroqClient {
     }
   }
 
-  /**
-   * Selection strategy to get the next healthy key.
-   */
   private getNextHealthyKey(): KeyConfig | null {
     if (this.keys.length === 0) {
       this.initKeys();
@@ -116,16 +133,12 @@ class MultiKeyGroqClient {
       return sortedByCooldown[0] || null;
     }
 
-
     if (this.strategy === 'failover') {
-      // Always select first healthy key
       return healthyKeys[0];
     } else if (this.strategy === 'least-used') {
-      // Select healthy key with lowest usageCount
       const sortedByUsage = [...healthyKeys].sort((a, b) => a.usageCount - b.usageCount);
       return sortedByUsage[0];
     } else {
-      // Default: round-robin
       let checkedCount = 0;
       while (checkedCount < this.keys.length) {
         const key = this.keys[this.currentKeyIndex];
@@ -139,9 +152,17 @@ class MultiKeyGroqClient {
     }
   }
 
-  /**
-   * Puts a key on cooldown due to rate limits or errors.
-   */
+  private pickSupportedModel(requested?: string): string {
+    if (requested && !this.unsupportedModels.has(requested)) {
+      return requested;
+    }
+    if (!this.unsupportedModels.has(this.defaultModel)) {
+      return this.defaultModel;
+    }
+    const candidate = FALLBACK_MODELS.find((m) => !this.unsupportedModels.has(m));
+    return candidate || this.defaultModel;
+  }
+
   private markKeyUnhealthy(keyConfig: KeyConfig, durationMs: number = 60000) {
     keyConfig.isHealthy = false;
     keyConfig.cooldownUntil = Date.now() + durationMs;
@@ -157,8 +178,14 @@ class MultiKeyGroqClient {
     response_format?: { type: 'json_object' };
     model?: string;
   }): Promise<{ content: string; keyUsed: string }> {
+    if (this.mockHandler) {
+      recordLlmCall({ prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 });
+      return this.mockHandler(payload);
+    }
+
     let attempt = 0;
-    let delayMs = 1000; // Starting backoff delay
+    let delayMs = 1000;
+    let activeModel = this.pickSupportedModel(payload.model);
 
     while (attempt <= this.maxRetries) {
       const activeKey = this.getNextHealthyKey();
@@ -178,7 +205,7 @@ class MultiKeyGroqClient {
             Authorization: `Bearer ${activeKey.key}`,
           },
           body: JSON.stringify({
-            model: payload.model || this.defaultModel,
+            model: activeModel,
             messages: payload.messages,
             temperature: payload.temperature !== undefined ? payload.temperature : 0.2,
             response_format: payload.response_format,
@@ -190,9 +217,8 @@ class MultiKeyGroqClient {
 
         if (res.status === 429) {
           console.warn(`[GroqClient] HTTP 429 received on ${activeKey.name}. Mark unhealthy & retry.`);
-          this.markKeyUnhealthy(activeKey, 60000); // 1 minute cooldown
+          this.markKeyUnhealthy(activeKey, 60000);
           attempt++;
-          // Wait before retrying (exponential backoff)
           await new Promise(resolve => setTimeout(resolve, delayMs));
           delayMs *= 2;
           continue;
@@ -206,14 +232,21 @@ class MultiKeyGroqClient {
             throw new Error(`[GroqClient] Invalid API Key on ${activeKey.name}`);
           }
           if (res.status === 404 || errText.includes('model_not_found') || errText.includes('does not exist')) {
-            // Deprecated/missing model requested — failover to active supported model
-            payload.model = 'llama-3.1-8b-instant';
-            this.defaultModel = 'llama-3.1-8b-instant';
-            attempt++;
-            continue;
+            // Immediately mark unavailable model and rotate without backoff sleep
+            this.unsupportedModels.add(activeModel);
+            const nextModel = FALLBACK_MODELS.find((m) => !this.unsupportedModels.has(m));
+            if (nextModel) {
+              activeModel = nextModel;
+              if (this.unsupportedModels.has(this.defaultModel)) {
+                this.defaultModel = nextModel;
+              }
+              attempt++;
+              continue;
+            }
+            throw new Error(`[GroqClient] No supported Groq models available.`);
           }
           if (res.status >= 500) {
-            this.markKeyUnhealthy(activeKey, 15000); // 15 seconds cooldown for server errors
+            this.markKeyUnhealthy(activeKey, 15000);
           }
           attempt++;
           await new Promise(resolve => setTimeout(resolve, delayMs));
@@ -227,15 +260,17 @@ class MultiKeyGroqClient {
           throw new Error('Groq returned empty response');
         }
 
+        recordLlmCall(data?.usage);
         return { content, keyUsed: activeKey.name };
       } catch (err: any) {
         clearTimeout(id);
         console.error(`[GroqClient] Exception on ${activeKey.name}:`, err.message || err);
         if (err.name === 'AbortError') {
           console.warn(`[GroqClient] Request timed out for key ${activeKey.name}`);
-          this.markKeyUnhealthy(activeKey, 30000); // 30 seconds cooldown for timeout
+          this.markKeyUnhealthy(activeKey, 30000);
         }
         attempt++;
+        if (attempt > this.maxRetries) break;
         await new Promise(resolve => setTimeout(resolve, delayMs));
         delayMs *= 2;
       }

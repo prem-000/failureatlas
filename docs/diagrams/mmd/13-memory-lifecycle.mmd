@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> OptedOut: Default New Account (memoryEnabled = false)
+    OptedOut --> OptedIn: Student Enables Memory Consent
+    OptedIn --> OptedOut: Student Disables Memory
+
+    OptedIn --> Extracted: Submission or Chat Turn
+    Extracted --> Filtered: Greeting / Secret / PII / Injection?
+    Filtered --> [*]: Dropped
+    Extracted --> Validated: Passes Evidence Check
+    Validated --> TombstoneCheck: Check isDeleted & lastDeletedAllAt
+    TombstoneCheck --> Skipped: Stale Job or Deleted Key
+    TombstoneCheck --> Deduplicated: Exact Key / Group / Cosine >= 0.86
+    Deduplicated --> Active: Create or Merge (vector 1536 + HNSW)
+
+    Active --> Corrected: PATCH /api/memory/:id (re-embedded)
+    Corrected --> Active
+    Active --> Deleted: DELETE /api/memory/:id (vector cleared + job cancelled)
+    Active --> DeletedAll: DELETE /api/memory (lastDeletedAllAt = now)
+    Deleted --> [*]
+    DeletedAll --> [*]

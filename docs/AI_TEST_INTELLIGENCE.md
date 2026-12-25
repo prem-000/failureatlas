@@ -81,3 +81,10 @@ Automatic handling
 - Mutation testing
 - Difficulty-aware adversarial generation
 - Continuous learning from accepted submissions
+
+
+---
+
+## Memory-Aware & BKT-Informed Test Recommendations
+
+Note: Live graph storage uses **Neon PostgreSQL** via Prisma (not Neo4j). Recommendation ranking integrates Bayesian Knowledge Tracing (`concept_mastery`) and SM-2 spaced repetition intervals (`src/lib/intelligence/recommendations.ts`) alongside optional opted-in procedural/semantic student memories (`src/lib/memory/retrieval.ts`). Low-observation concepts expose high uncertainty rather than claiming premature mastery.

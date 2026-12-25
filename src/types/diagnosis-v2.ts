@@ -3,10 +3,6 @@ import {
   aiEvidenceNoteSchema,
   ragEvidenceItemSchema,
   verificationResultSchema,
-  type AIEvidenceNote,
-  type RAGEvidenceItem,
-  type VerificationResult,
-  type AgenticRetrievalMetadata,
 } from './diagnosis-agentic';
 
 export type DiagnosisStageV2 =
@@ -27,11 +23,11 @@ export type DiagnosisStageV2 =
 
 export const STAGE_LABELS_V2: Record<DiagnosisStageV2, string> = {
   routing: 'Understanding your question',
-  reading: 'Reading your code',
-  classify: 'Identifying preliminary root cause',
-  searching: 'Searching similar past failures',
-  graph: 'Tracing the knowledge graph',
-  writing: 'Writing the answer',
+  reading: 'Checking your coding history',
+  classify: 'Evaluating decision routing',
+  searching: 'Retrieving verified evidence',
+  graph: 'Tracing the failure graph',
+  writing: 'Synthesizing grounded answer',
   plan: 'Planning targeted retrieval',
   retrieve: 'Retrieving failure evidence & concepts',
   grade: 'Grading evidence relevance and support',
@@ -60,7 +56,7 @@ export const codeReviewTestSchema = z.object({
   input: z.string(),
   expected: z.string(),
   got: z.string(),
-  verified: z.boolean(), // Server-owned: required
+  verified: z.boolean(),
 });
 
 export const codeReviewConceptSchema = z.object({
@@ -114,7 +110,6 @@ export type CodeReviewDiagnosis = z.infer<typeof codeReviewSchema>;
 
 // ─── 2. SUBMISSION REVIEW SCHEMAS (LOOSE LLM + STRICT CLIENT PAYLOAD) ──────────
 
-// Loose text-only schema for raw LLM output (no word limits, no server-owned fields)
 export const llmReviewTestSchema = z.object({
   input: z.string(),
   expected: z.string(),
@@ -149,14 +144,13 @@ export const llmReviewSchema = z.object({
 
 export type LlmReview = z.infer<typeof llmReviewSchema>;
 
-// Strict client payload schema (assembled with server-owned fields and word limits)
 export const submissionReviewSchema = z.object({
   kind: z.literal('submission_review'),
   problem: z.object({ slug: z.string(), title: z.string() }),
   verdict: z.string().refine((s) => countWords(s) <= 12, {
     message: 'Verdict must be at most 12 words',
   }),
-  rootCause: z.object({ id: z.string(), name: z.string(), confidence: z.number() }), // server-owned
+  rootCause: z.object({ id: z.string(), name: z.string(), confidence: z.number() }),
   location: z.object({
     line: z.number().int().positive(),
     code: z.string(),
@@ -173,7 +167,7 @@ export const submissionReviewSchema = z.object({
         whyItBreaks: z.string().refine((s) => countWords(s) <= 18, {
           message: 'whyItBreaks must be at most 18 words',
         }),
-        verified: z.boolean(), // server-owned
+        verified: z.boolean(),
       })
     )
     .min(1)
@@ -205,7 +199,7 @@ export const submissionReviewSchema = z.object({
       })
     )
     .max(3),
-  fixAvailable: z.boolean().default(true), // server-owned
+  fixAvailable: z.boolean().default(true),
   submissionId: z.string().optional(),
   aiEvidence: z.array(aiEvidenceNoteSchema).optional(),
   ragEvidence: z.array(ragEvidenceItemSchema).optional(),
@@ -266,7 +260,7 @@ export const planSchema = z.object({
     skillId: z.string(),
     name: z.string(),
     priority: z.enum(['high', 'medium', 'low']),
-    why: z.string(), // e.g. "Behind 6 of your last 14 failures"
+    why: z.string(),
   }),
   topics: z
     .array(
@@ -369,7 +363,7 @@ export const webEvidenceItemSchema = z.object({
   domain: z.string(),
   snippet: z.string(),
   extractedFact: z.string().optional(),
-  isVerified: z.boolean().default(true),
+  isVerified: z.boolean().default(false),
 });
 
 export type WebEvidenceItem = z.infer<typeof webEvidenceItemSchema>;
@@ -399,12 +393,94 @@ export const practiceRecommendationSchema = z.object({
   url: z.string(),
   reason: z.string(),
   company: z.string().optional(),
+  isRecommendedExternal: z.boolean().optional(),
 });
 
 export type PracticeRecommendation = z.infer<typeof practiceRecommendationSchema>;
 
+export const decisionMetadataSchema = z.object({
+  intent: z.string(),
+  secondaryIntents: z.array(z.string()).default([]),
+  isMixedIntent: z.boolean().default(false),
+  action: z.enum(['answer', 'clarify', 'insufficient_evidence', 'no_history', 'db_error']),
+  classifiedBy: z.enum(['history_gate', 'deterministic', 'llm_fallback']).default('deterministic'),
+  reasoning: z.string(),
+  attemptedProblemCount: z.number().int().nonnegative().default(0),
+  totalAttempts: z.number().int().nonnegative().default(0),
+  permittedSources: z.array(z.string()).default([]),
+  skippedExternalRetrieval: z.boolean().default(true),
+  skippedWebResearch: z.boolean().default(true),
+  clarificationOptions: z.array(z.string()).optional(),
+});
+
+export const responseSectionsSchema = z.object({
+  verifiedFacts: z.array(z.string()).optional(),
+  diagnosticHypotheses: z.array(z.string()).optional(),
+  generalExplanation: z.string().optional(),
+  recommendationsNotice: z.string().optional(),
+});
+
+export const evidenceStatusSchema = z.object({
+  personalUsed: z.boolean().default(false),
+  externalUsed: z.boolean().default(false),
+  webUsed: z.boolean().default(false),
+  memoryUsed: z.boolean().optional(),
+  reason: z.string().optional(),
+});
+
+export const memorySourceItemSchema = z.object({
+  id: z.string(),
+  memoryType: z.enum(['short_term', 'episodic', 'semantic', 'procedural', 'preference', 'progress']),
+  content: z.string(),
+  confidence: z.number().min(0).max(1),
+  semanticScore: z.number().min(0).max(1),
+  recencyScore: z.number().min(0).max(1),
+  finalScore: z.number().min(0).max(1),
+  source: z.string(),
+  evidenceCount: z.number().int().nonnegative().default(0),
+  provenanceLabel: z.string(),
+  isCurrentEvidence: z.literal(false).default(false),
+});
+
+export const memoryMetadataSchema = z.object({
+  enabled: z.boolean(),
+  degraded: z.boolean().default(false),
+  provider: z.string(),
+  retrievedCount: z.number().int().nonnegative().default(0),
+  fallbackReason: z.string().optional(),
+  latencyMs: z.number().nonnegative().default(0),
+  queryRewritten: z.boolean().optional(),
+  rewrittenQuery: z.string().optional(),
+  estimatedContextTokens: z.number().int().nonnegative().optional(),
+  jobEnqueued: z.boolean().optional(),
+});
+
+export const masterySnapshotItemSchema = z.object({
+  conceptSlug: z.string(),
+  conceptName: z.string(),
+  pKnown: z.number().min(0).max(1),
+  uncertainty: z.number().min(0).max(1),
+  observationCount: z.number().int().nonnegative(),
+  nextReviewAt: z.string().nullable().optional(),
+  statusLabel: z.enum(['mastered', 'developing', 'needs_review', 'uncertain']),
+});
+
+export const executionTelemetrySchema = z.object({
+  llmCalls: z.number().int().nonnegative().default(0),
+  embeddingCalls: z.number().int().nonnegative().default(0),
+  dbQueries: z.number().int().nonnegative().default(0),
+  externalDatasetCalls: z.number().int().nonnegative().default(0),
+  webResearchCalls: z.number().int().nonnegative().default(0),
+  memoryRetrievalCalls: z.number().int().nonnegative().optional(),
+  totalTokens: z.number().int().nonnegative().default(0),
+  latencyMs: z.number().nonnegative().default(0),
+});
+
 export const dynamicQuerySchema = z.object({
   kind: z.literal('dynamic_query'),
+  status: z.enum(['OK', 'NO_HISTORY']).optional(),
+  code: z.string().optional(),
+  practiceUrl: z.string().optional(),
   title: z.string(),
   query: z.string(),
   route: z.enum(['personal_history', 'general_technical', 'combined', 'submission_code', 'follow_up']),
@@ -432,6 +508,9 @@ export const dynamicQuerySchema = z.object({
   historicalEvidence: z.array(historicalEvidenceItemSchema).default([]),
   webEvidence: z.array(webEvidenceItemSchema).default([]),
   externalEvidence: z.array(externalEvidenceItemSchema).optional(),
+  memoryContext: z.array(memorySourceItemSchema).optional(),
+  memoryMetadata: memoryMetadataSchema.optional(),
+  masterySnapshot: z.array(masterySnapshotItemSchema).optional(),
   diagram: z.any().optional(),
   inferredSkill: z.any().optional(),
   uncertaintyNotice: z.string().optional(),
@@ -444,6 +523,10 @@ export const dynamicQuerySchema = z.object({
       correctionsApplied: z.number(),
     })
     .optional(),
+  decisionMetadata: decisionMetadataSchema.optional(),
+  responseSections: responseSectionsSchema.optional(),
+  evidenceStatus: evidenceStatusSchema.optional(),
+  telemetry: executionTelemetrySchema.optional(),
   aiEvidence: z.array(aiEvidenceNoteSchema).optional(),
   ragEvidence: z.array(ragEvidenceItemSchema).optional(),
 });
@@ -468,7 +551,7 @@ export type QueryAwareDiagnosis = z.infer<typeof queryAwareDiagnosisSchema>;
 // ─── SESSION ENTRY ─────────────────────────────────────────────────────────────
 
 export interface DiagnosisEntry {
-  id: string; // same as assistant message id
+  id: string;
   createdAt: number;
   query: string;
   result?: QueryAwareDiagnosis;

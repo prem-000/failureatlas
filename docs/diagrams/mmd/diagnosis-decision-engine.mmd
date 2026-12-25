@@ -1,0 +1,26 @@
+flowchart TD
+    Q["Student Query and Auth Session (userId)"] --> GATE{"History Validation Gate\ncheckStudentHistoryEligibility(userId)"}
+
+    GATE -- "status == db_error" --> DBERR["Throw DatabaseGateError\nHTTP 503 Response\nDistinguished from Empty History"]
+    GATE -- "status == no_history or\ntotalSubmissions == 0" --> NOHIST["Return NO_SUBMISSION_HISTORY\nDeterministic Message\n0 LLM / 0 Embeddings / 0 External"]
+    GATE -- "status == eligible" --> CODE["Multi-Signal Code Detector\ndetectCode(userQuery)"]
+
+    CODE --> RESOLVE["Problem Entity Resolution\nresolveProblemTarget(query, userId)\nID / Slug / Exact / Fuzzy / Context"]
+    RESOLVE --> ENGINE{"Diagnosis Decision Engine\nevaluateDiagnosisDecision\nDeterministic-First, LLM Fallback"}
+
+    ENGINE -- "action == clarify" --> CLARIFY["Clarification Prompt\nCandidate Problem Options\n0 LLM / 0 Retrieval"]
+    ENGINE -- "action == insufficient_evidence\n(Unattempted Problem)" --> UNATTEMPTED["Refuse Personal Diagnosis\nState Problem Not Attempted\n0 Fabricated Evidence"]
+    ENGINE -- "raw code or pure\nlast submission" --> LEGACY["Structured Code / Submission Review\nCodeReviewDiagnosis or SubmissionReviewDiagnosis"]
+
+    ENGINE -- "PERSONAL_CODING_HISTORY /\nLEARNING_PROGRESS /\nPERSONAL_WEAKNESSES /\nPERSONAL_FAILURE_DIAGNOSIS" --> HISTONLY["Permitted Sources:\n1. Verified Student Submissions\n2. Failure Intelligence Graph"]
+    ENGINE -- "GENERAL_TECHNICAL_QUESTION" --> GENONLY["Permitted Sources:\n1. Internal Technical Knowledge\n2. Concept Diagram (if requested)\nWeb Research only if Non-Standard"]
+    ENGINE -- "PERSONALISED_RECOMMENDATIONS /\nEXTERNAL_RESEARCH" --> RECS["Permitted Sources:\n1. Student Weakness Profile\n2. External Datasets (exclude accepted)\n3. DuckDuckGo + Playwright (if justified)"]
+    ENGINE -- "isMixedIntent == true" --> MIXED["Merged Permitted Sources\nScoped to Explicit Intent Subset"]
+
+    HISTONLY --> VALIDATE["Evidence Relevance Gate\nvalidateEvidenceBundle"]
+    GENONLY --> VALIDATE
+    RECS --> VALIDATE
+    MIXED --> VALIDATE
+
+    VALIDATE --> SYNTH["Grounded Synthesis & Self-Correction\ngenerateQueryExplanation + verifyAndSelfCorrectAnswer\nSeparate Facts, Hypotheses, General, Recommendations"]
+    SYNTH --> TELEMETRY["Attach decisionMetadata, responseSections,\nevidenceStatus, and ExecutionTelemetry"]

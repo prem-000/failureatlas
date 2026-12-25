@@ -15,6 +15,9 @@ import type { SubmissionEvent, Evidence } from '@/types';
 import { getAnalysisCache, setAnalysisCache } from '@/lib/cache/analysis';
 import { acquireLock, releaseLock } from '@/lib/lock';
 import { rateLimit } from '@/lib/rate-limit';
+import { checkStudentHistoryEligibility, NO_HISTORY_GATE_MESSAGE } from '@/lib/diagnosis/history-gate';
+import { memoryService } from '@/lib/memory/service';
+import '@/lib/intelligence/knowledge-tracing';
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,6 +39,33 @@ export async function POST(request: NextRequest) {
       );
     }
     const userId = payload.userId;
+
+    // Mandatory server-side no-history gate BEFORE rate limit, retrieval, or LLM calls
+    const historyGate = await checkStudentHistoryEligibility(userId);
+    if (historyGate.status === 'db_error') {
+      return NextResponse.json(
+        {
+          success: false,
+          status: 'ERROR',
+          retryable: true,
+          error: {
+            code: 'DATABASE_UNAVAILABLE',
+            message: historyGate.message || 'Unable to verify coding practice history.',
+            retryable: true,
+          },
+        },
+        { status: 503 }
+      );
+    }
+    if (historyGate.status === 'no_history' || historyGate.totalSubmissions === 0) {
+      return NextResponse.json({
+        success: false,
+        status: 'NO_HISTORY',
+        code: 'NO_HISTORY',
+        message: NO_HISTORY_GATE_MESSAGE,
+        practiceUrl: '/problems',
+      });
+    }
 
     // Rate limiting: 10 requests per hour per user
     const rateLimitResult = await rateLimit(userId, 10, 3600);
@@ -494,6 +524,44 @@ export async function POST(request: NextRequest) {
           await releaseLock(lockKey);
         }
       }
+    }
+
+    // Durable bounded memory & BKT update jobs (opted-in students only for personal memory)
+    try {
+      await Promise.all([
+        memoryService.enqueueAndFlush({
+          userId,
+          jobType: 'bkt_update',
+          uniqueSeed: `${userId}:${submission.id}:bkt`,
+          payload: {
+            submissionId: submission.id,
+            topics: submission.problem.topics,
+            status: submission.status,
+            observedAt: submission.timestamp.toISOString(),
+          },
+          flushTimeoutMs: 1000,
+        }),
+        memoryService.enqueueAndFlush({
+          userId,
+          jobType: 'extract_from_submission',
+          uniqueSeed: `${userId}:${submission.id}:mem`,
+          payload: {
+            submissionId: submission.id,
+            problemSlug: submission.problem.slug,
+            problemTitle: submission.problem.title,
+            topics: submission.problem.topics,
+            language: submission.language,
+            verdict: submission.status,
+            rootCauseCategory: hypotheses[0]?.rootCause ?? null,
+            rootCauseLabel: aiDiagnosis.primaryWeaknessName,
+            diagnosticSummary: aiDiagnosis.reasoningChain?.slice(0, 220) ?? null,
+            confidence: (aiDiagnosis.confidence ?? 80) / 100,
+          },
+          flushTimeoutMs: 1200,
+        }),
+      ]);
+    } catch {
+      // Non-fatal: diagnosis response remains valid
     }
 
     return NextResponse.json({

@@ -1,4 +1,6 @@
-# Praxis Neo4j Graph Schema
+# Praxis Graph Schema (PostgreSQL / Prisma Reference — Legacy Neo4j Conceptual Model)
+
+> **Implementation Notice**: The live repository (`prisma/schema.prisma`, `src/lib/graph/operations.ts`, `src/lib/graph/pagerank.ts`) does **not** deploy Neo4j. All graph entities (`Problem`, `SubmissionEvent`, `Evidence`, `RootCauseHypothesis`, `SystemicWeakness`) and vector/external RAG tables (`TextEmbedding`, `ExternalDocument`, `ExternalChunk`) are stored in **Neon PostgreSQL** via Prisma and `pgvector`. The Neo4j node/Cypher specification below is retained only as conceptual reference; see [`GRAPH_DEEP_DIVE.md`](GRAPH_DEEP_DIVE.md) and [`prisma/schema.prisma`](../prisma/schema.prisma) for live database tables.
 
 ## Overview
 
@@ -536,3 +538,41 @@ CREATE INDEX evidence_confidence_idx FOR (e:Evidence) ON (e.confidence);
 - User weakness traversal: <50ms for 2-3 hops
 - PageRank computation: <200ms for 1000 weakness nodes
 - Similar failure search: <100ms with proper indexing
+
+
+---
+
+## Memory & BKT Relational Extensions (Verified in Neon PostgreSQL)
+
+Alongside the core failure graph tables (`Problem`, `SubmissionEvent`, `Evidence`, `RootCauseHypothesis`, `SystemicWeakness`, `LearningStrategy`), the schema adds 6 relational tables in Neon PostgreSQL + `pgvector 0.8.6` (no Neo4j):
+
+- `student_memories` — personal memories with inline `vector(1536)` and partial HNSW cosine index (`WHERE "isDeleted" = false`), scoped by `userId` FK.
+- `memory_settings` — opt-in consent (`memoryEnabled = false` default), per-type toggles, retention, and `lastDeletedAllAt`.
+- `memory_evidence` — verified provenance links to `SubmissionEvent` / diagnosis / user statements.
+- `concept_mastery` — BKT mastery estimates (`pKnown`, `uncertainty`) + SM-2 scheduling fields, unique on `(userId, conceptSlug)`.
+- `memory_update_jobs` — durable idempotent job queue.
+- `memory_audits` — minimal operational metadata.
+
+See [MEMORY_SCHEMA.md](MEMORY_SCHEMA.md) for full details.
+
+---
+
+## Topic Explorer Curriculum Graph Schema (Client-Side Static DAG)
+
+Distinct from the live PostgreSQL failure-graph tables above, `/graph` → **Topic Explorer** renders a read-only, locally bundled curriculum graph defined in `src/lib/dsa-roadmap/curriculum-types.ts`:
+
+- **Node Hierarchy (`TopicNode`, 105 nodes)**:
+  - `1` root node (`dsa-roadmap`)
+  - `12` main domain nodes (`arrays`, `binary-search`, `strings`, `linked-list`, `stack-queue`, `trees`, `heap-priority-queue`, `greedy`, `backtracking`, `graphs`, `dynamic-programming`, `bit-manipulation`)
+  - `92` pattern/subtopic nodes (all `47` original subtopic IDs preserved verbatim plus `45` new patterns)
+  - `2` proposed top-level domains (`mathematics-number-theory`, `computational-geometry`) stored separately in `PROPOSED_DOMAINS` with `status: 'proposed_not_enabled'`
+- **Separated Edge Semantics**:
+  - `parentId`: Strict tree membership (main domain → pattern), rendered visually via `Foundation` / `Intermediate` / `Advanced` tier branch nodes when a domain spans multiple tiers or `>= 6` subtopics.
+  - `prerequisiteIds`: Directed acyclic conceptual dependency graph (`82` validated edges, checked for cycles and dangling references in `tests/dsa-curriculum.test.ts`).
+  - `relatedPatternIds`: Bidirectional/cross-topic canonical pattern links (`44` links, rendered in a dashed `Cross-Topic Links` branch without duplicating canonical pattern records).
+- **Practice Problem References (`PracticeProblem`)**:
+  - Deduplicated per pattern by `canonicalId` (`platform:slug`).
+  - Explicitly distinguishes verified free problems (`411`), LeetCode Premium items (`6`, `isPremium: true`), and learning resources (`LearningResourceRef`).
+  - Always carries `isExternalRecommendation: true` so external catalogue entries are never mixed into authenticated `SubmissionEvent` attempt history.
+
+Student progress overlay joins `PracticeProblem.slug` / title strictly read-only against authenticated `useSubmissionsList` records in the client UI; no database migrations are required.

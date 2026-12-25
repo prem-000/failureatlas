@@ -2,14 +2,14 @@
 
 ## Overview
 
-Praxis is a high-fidelity diagnostic platform that moves beyond *what failed* to decode *why it failed*. By leveraging Knowledge Graph inference and RAG-driven analysis, it pinpoints systemic weaknesses in software engineering patterns, specifically optimized for high-scale environments and algorithmic performance.
+Praxis is a high-fidelity diagnostic platform that moves beyond _what failed_ to decode _why it failed_. By leveraging Knowledge Graph inference and RAG-driven analysis, it pinpoints systemic weaknesses in software engineering patterns, specifically optimized for high-scale environments and algorithmic performance.
 
 ## 🚀 Vision
 
 Engineered for entropy, Praxis decodes systemic complexity using knowledge-graph inference to pinpoint the exact root cause of high-scale engineering failures. It transforms raw failure logs into actionable intelligence through:
 
 - **Root Cause Inference**: AI-driven probabilistic modeling that separates symptoms from genuine systemic triggers
-- **Knowledge Graph Visualization**: A living, evolving map of the entire dependency architecture  
+- **Knowledge Graph Visualization**: A living, evolving map of the entire dependency architecture
 - **RAG Diagnosis**: Retrieval-Augmented Generation that cross-references failure logs with internal documentation for transparent reasoning
 
 ## Technology Stack
@@ -28,6 +28,7 @@ Engineered for entropy, Praxis decodes systemic complexity using knowledge-graph
 The UI is built on a custom design system optimized for high-density information and technical legibility.
 
 ### Theme Configuration
+
 - **Mandatory Dark Mode**: #131313 surface background
 - **High-elevation surfaces**: 0.5px border treatments, 12px border-radius
 - **Zero-gradient flat design**: Clean, technical aesthetic
@@ -37,29 +38,29 @@ The UI is built on a custom design system optimized for high-density information
 ```css
 :root {
   /* Dark mode (mandatory) */
-  --color-background: 19 19 19;        /* #131313 */
-  --color-surface: 25 25 25;           /* Elevated surfaces */
+  --color-background: 19 19 19; /* #131313 */
+  --color-surface: 25 25 25; /* Elevated surfaces */
   --color-foreground: 248 250 252;
-  --color-muted: 39 39 42;             /* Zinc-800 */
+  --color-muted: 39 39 42; /* Zinc-800 */
   --color-muted-foreground: 161 161 170;
-  --color-border: 63 63 70;            /* Zinc-700 */
-  
+  --color-border: 63 63 70; /* Zinc-700 */
+
   /* Brand colors */
-  --color-primary: 255 95 82;          /* Brand Coral #ff5f52 */
+  --color-primary: 255 95 82; /* Brand Coral #ff5f52 */
   --color-primary-foreground: 255 255 255;
-  
+
   /* Semantic node colors */
-  --color-problem: 59 130 246;         /* Blue */
-  --color-failure: 251 146 60;         /* Coral */
-  --color-root-cause: 245 158 11;      /* Amber */
-  --color-weakness: 168 85 247;        /* Purple */
-  --color-strategy: 34 197 94;         /* Green */
-  
+  --color-problem: 59 130 246; /* Blue */
+  --color-failure: 251 146 60; /* Coral */
+  --color-root-cause: 245 158 11; /* Amber */
+  --color-weakness: 168 85 247; /* Purple */
+  --color-strategy: 34 197 94; /* Green */
+
   /* Status colors */
   --color-success: 34 197 94;
   --color-warning: 245 158 11;
   --color-error: 239 68 68;
-  --color-critical: 255 95 82;         /* Brand Coral for critical states */
+  --color-critical: 255 95 82; /* Brand Coral for critical states */
 }
 
 /* Surface elevation system */
@@ -72,23 +73,27 @@ The UI is built on a custom design system optimized for high-density information
 ### Typography Scale (Geist Sans)
 
 ```css
-.text-body { 
-  font-family: 'Geist Sans', system-ui, sans-serif;
-  font-size: 14px; 
-  line-height: 20px; 
+.text-body {
+  font-family: "Geist Sans", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
 }
-.text-caption { 
-  font-family: 'Geist Sans', system-ui, sans-serif;
-  font-size: 12px; 
-  line-height: 16px; 
+.text-caption {
+  font-family: "Geist Sans", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 16px;
 }
-.text-micro { 
-  font-family: 'Geist Sans', system-ui, sans-serif;
-  font-size: 11px; 
-  line-height: 14px; 
+.text-micro {
+  font-family: "Geist Sans", system-ui, sans-serif;
+  font-size: 11px;
+  line-height: 14px;
 }
-.font-medium { font-weight: 500; }
-.font-semibold { font-weight: 600; }
+.font-medium {
+  font-weight: 500;
+}
+.font-semibold {
+  font-weight: 600;
+}
 ```
 
 ### Card System
@@ -113,17 +118,21 @@ The UI is built on a custom design system optimized for high-density information
   gap: 8px; /* Internal 8px gutter system */
 }
 ```
+
 ## 📐 Layout Architecture
 
 Praxis utilizes specialized layout patterns to manage complex diagnostic data:
 
 ### Split-Pane RAG Interface
-The Diagnosis page uses a vertically stacked split-pane (60/40) allowing the user to maintain context of the AI conversation while reviewing retrieved evidence cards.
 
-### Data-Rich Vertical Feeds  
+The Diagnosis page (`/diagnosis`) uses a responsive, collapsible split-pane (`~62%` chat / `38%` explanation and evidence panel on desktop, expanding to `100%` chat width when collapsed; full-height chat with a `Chat | Explanation | Evidence` switcher on mobile). Diagnosis Chat renders Markdown, fenced code blocks, and safe inline Mermaid diagrams (`securityLevel: 'strict'`, no Interactive Canvas) while keeping RAG evidence and study plans accessible.
+
+### Data-Rich Vertical Feeds
+
 The Dashboard and Problem Tracker utilize high-density card components with consistent 16px padding and internal 8px gutter systems for structured data display.
 
 ### Full-Canvas Interaction
+
 The Graph Explorer implements a full-bleed React Flow viewport, prioritizing spatial exploration with overlayed minimaps and bottom-sheet drawers for node details.
 
 ## ✨ Motion & Interactivity
@@ -131,12 +140,18 @@ The Graph Explorer implements a full-bleed React Flow viewport, prioritizing spa
 Movement in Praxis is functional, designed to guide the engineer's focus during high-stakes diagnostics:
 
 ### Root Cause Pulse
+
 Root cause nodes (Amber) and critical alerts feature a subtle 2s ease-in-out box-shadow pulse in Brand Coral to draw immediate attention to the inferred Practice Trackingger.
 
 ```css
 @keyframes root-cause-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 95, 82, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(255, 95, 82, 0.1); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 95, 82, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(255, 95, 82, 0.1);
+  }
 }
 
 .root-cause-critical {
@@ -145,12 +160,15 @@ Root cause nodes (Amber) and critical alerts feature a subtle 2s ease-in-out box
 ```
 
 ### Myers Diff Reveal
+
 Expanding a problem card triggers a smooth max-height transition and vertical slide-down to reveal the code diff, mirroring the logical flow of "opening" a file.
 
 ### RAG Evidence Streaming
+
 Evidence cards in the Diagnosis panel utilize staggered entrance animations (fade-in + 10px translateY) to visualize the real-time retrieval process of the RAG engine.
 
 ### Node Detail Transitions
+
 The Detail Drawer and Filter Sidebars use spring-based slide-in animations (300ms, overshoot 1.1) to maintain spatial awareness within the knowledge graph.
 
 ## 📱 Core User Journey & Page Layouts
@@ -164,6 +182,7 @@ The Detail Drawer and Filter Sidebars use spring-based slide-in animations (300m
 **Components**:
 
 #### TopAppBar (Global Navigation)
+
 ```typescript
 interface TopAppBarProps {
   title?: string;
@@ -172,11 +191,11 @@ interface TopAppBarProps {
   className?: string;
 }
 
-const TopAppBar: React.FC<TopAppBarProps> = ({ 
-  title, 
-  showBackButton, 
+const TopAppBar: React.FC<TopAppBarProps> = ({
+  title,
+  showBackButton,
   actions,
-  className 
+  className
 }) => (
   <header className={cn(
     "sticky top-0 z-50 surface-elevated backdrop-blur-sm",
@@ -212,6 +231,7 @@ const TopAppBar: React.FC<TopAppBarProps> = ({
 ```
 
 #### HeroSection
+
 ```typescript
 const HeroSection: React.FC = () => (
   <section className="px-6 py-24 text-center bg-background">
@@ -220,7 +240,7 @@ const HeroSection: React.FC = () => (
         <Zap className="w-4 h-4 text-primary" />
         <span className="text-caption font-medium">AI-Powered Learning Intelligence</span>
       </div>
-      
+
       <h1 className="text-6xl font-bold mb-6 leading-tight">
         Most platforms answer{" "}
         <span className="text-muted-foreground">what happened.</span>
@@ -228,13 +248,13 @@ const HeroSection: React.FC = () => (
         Praxis answers{" "}
         <span className="text-primary">why did it fail.</span>
       </h1>
-      
+
       <p className="text-xl text-muted-foreground mb-12 max-w-3xl mx-auto leading-relaxed">
-        Engineered for entropy, Praxis decodes systemic complexity using 
-        knowledge-graph inference to pinpoint the exact root cause of high-scale 
+        Engineered for entropy, Praxis decodes systemic complexity using
+        knowledge-graph inference to pinpoint the exact root cause of high-scale
         engineering failures.
       </p>
-      
+
       <div className="flex items-center justify-center space-x-6">
         <Button size="lg" className="px-10 py-4 bg-primary hover:bg-primary/90 text-lg">
           <Brain className="w-5 h-5 mr-2" />
@@ -251,6 +271,7 @@ const HeroSection: React.FC = () => (
 ```
 
 #### FeatureHighlights
+
 ```typescript
 interface DiagnosticFeature {
   title: string;
@@ -269,7 +290,7 @@ const diagnosticFeatures: DiagnosticFeature[] = [
     metrics: "91% accuracy"
   },
   {
-    title: "Knowledge Graph Visualization", 
+    title: "Knowledge Graph Visualization",
     description: "A living, evolving map of the entire dependency architecture",
     icon: ShareIcon,
     color: "text-purple-400",
@@ -300,7 +321,7 @@ const FeatureHighlights: React.FC = () => (
           Transform raw failure data into actionable engineering intelligence
         </p>
       </div>
-      
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
         {diagnosticFeatures.map((feature, index) => (
           <DiagnosticFeatureCard key={index} {...feature} />
@@ -310,12 +331,12 @@ const FeatureHighlights: React.FC = () => (
   </section>
 );
 
-const DiagnosticFeatureCard: React.FC<DiagnosticFeature> = ({ 
-  title, 
-  description, 
-  icon: Icon, 
-  color, 
-  metrics 
+const DiagnosticFeatureCard: React.FC<DiagnosticFeature> = ({
+  title,
+  description,
+  icon: Icon,
+  color,
+  metrics
 }) => (
   <div className="card group hover:surface-elevated transition-all duration-300">
     <div className="flex items-start space-x-4">
@@ -340,28 +361,67 @@ const DiagnosticFeatureCard: React.FC<DiagnosticFeature> = ({
 **Data Fetching**: None (static content)
 **Loading States**: None required
 **Animations**: Smooth scroll to sections, button hover effects
+
 ### Dashboard Page (/dashboard) - Real-Time Intelligence Hub
 
-**Layout Structure**: Scrolling dashboard layout with Real-time Risk Index, Logic Maps, and Critical Weakness summaries
+**Layout Structure**: Scrolling dashboard layout with a minimal sticky header (`DashboardHeader`), stat cards, weakness status banner, recent submissions table, and quick actions.
+
+#### Dashboard Header (`src/components/dashboard/DashboardHeader.tsx`)
+
+Replaces the legacy personalised welcome message, username, email, and profile card in the dashboard top bar with a compact, balanced educational header using existing Praxis dark surface (`#191919` with translucent blur and `rgba(255,255,255,0.06)` border) and coral-orange tokens (`--color-primary: #ff5f52`, `--color-brand: #FF6A3D`):
+
+- **Left Column**: `Dashboard` heading (`<h1>`, `clamp(1.375rem, 1.5vw + 1.075rem, 2rem)`) and subtitle **`Practice. Reflect. Improve.`** (`clamp(0.8125rem, 0.25vw + 0.76rem, 0.9375rem)`), wrapping naturally on smaller viewports (scoped `!important` overrides keep fluid `clamp()` scaling intact over global `globals.css` `h1`/`p` rules without modifying other pages). No user name, email, avatar, profile card, or extra stats are rendered in the header (sidebar authentication chrome remains unchanged).
+- **Right Column**: Original inline **Learning Notebook SVG** (`viewBox="0 0 160 110"`, `aspect-ratio: 160 / 110`) featuring a static open notebook with subtle ruled lines and a coral-orange circular checkmark badge centered above it.
+- **No Fixed Height**: Padding scales fluidly via `clamp(10px, 2vw, 18px) clamp(16px, 4vw, 32px)` with `height: auto`, keeping desktop and mobile landscape headers compact without clipping.
+
+**Checkmark Animation Behaviour** (`src/components/dashboard/DashboardHeader.module.css`):
+
+- The open notebook stays completely static.
+- The checkmark stroke animates on a **4-second seamless CSS loop** (`stroke-dasharray: 20`, `stroke-dashoffset: 20 → 0`), drawing in smoothly, lingering completed, and gently fading out before resetting.
+- A subtle expanding circular ripple ring around the checkmark uses GPU-friendly `transform: scale(1 → 1.85)` and `opacity` on the same 4-second cycle, starting as the checkmark finishes drawing and contained fully inside the SVG `viewBox` (`0 0 160 110`) to prevent clipping.
+
+**Responsive Breakpoints**:
+
+| Screen width               | Layout                          | SVG size                                  |
+| -------------------------- | ------------------------------- | ----------------------------------------- |
+| `320–479px`                | Compact horizontal layout       | `65–85px` (`clamp(65px, 22vw, 85px)`)     |
+| `480–767px`                | Horizontal layout               | `85–110px` (`clamp(85px, 16vw, 110px)`)   |
+| `768–1023px`               | Horizontal layout               | `110–130px` (`clamp(110px, 13vw, 130px)`) |
+| `1024px+`                  | Full desktop layout             | `130–160px` (`clamp(130px, 10vw, 152px)`) |
+| `<= 260px` effective width | Stacked fallback (extreme zoom) | `65px`                                    |
+
+**Accessibility**:
+
+- Decorative SVG sets `aria-hidden="true"`, `role="presentation"`, and `focusable="false"` so assistive tech reads only the `Dashboard` heading and `Practice. Reflect. Improve.` subtitle.
+- `@media (prefers-reduced-motion: reduce)` disables both animations and displays a static completed checkmark (`stroke-dashoffset: 0; opacity: 1`) with no ripple (`opacity: 0`).
+- Foreground `#f8fafc` and subtitle `#a1a1aa` maintain high contrast on `#191919`.
+- Text wraps cleanly without overlap or horizontal overflow up to 200% browser zoom (with stacked fallback at `<= 260px` effective viewport width).
+
+**Performance**:
+
+- Zero additional animation libraries, API requests, React re-renders, or JS animation loops (`requestAnimationFrame` / timers).
+- Uses scoped CSS Modules animations (`transform`/`opacity` ripple and a tiny 20px path `stroke-dashoffset`).
+- A single `visibilitychange` listener updates a `data-tab-hidden` attribute directly on the `<header>` DOM node to apply `animation-play-state: paused` whenever the browser tab is hidden.
 
 **Design Focus**: High-density information display with authenticated navigation
 
 **Data Fetching**:
+
 ```typescript
 const useDashboardData = () => {
   const { data: weaknesses } = useQuery({
-    queryKey: ['weaknesses', 'top-3'],
-    queryFn: () => api.graph.getWeaknesses({ limit: 3, timeframe: 'month' })
+    queryKey: ["weaknesses", "top-3"],
+    queryFn: () => api.graph.getWeaknesses({ limit: 3, timeframe: "month" }),
   });
 
   const { data: recentFailures } = useQuery({
-    queryKey: ['failures', 'recent'],
-    queryFn: () => api.submissions.getRecent({ days: 7 })
+    queryKey: ["failures", "recent"],
+    queryFn: () => api.submissions.getRecent({ days: 7 }),
   });
 
   const { data: riskPrediction } = useQuery({
-    queryKey: ['risk', 'next-problem'],
-    queryFn: () => api.predictions.getNextProblemRisk()
+    queryKey: ["risk", "next-problem"],
+    queryFn: () => api.predictions.getNextProblemRisk(),
   });
 
   return { weaknesses, recentFailures, riskPrediction };
@@ -369,6 +429,7 @@ const useDashboardData = () => {
 ```
 
 #### NavigationDrawer (Authenticated Layout)
+
 ```typescript
 interface NavigationDrawerProps {
   isOpen?: boolean;
@@ -391,9 +452,9 @@ const navigationItems: NavItem[] = [
   { label: 'Settings', href: '/settings', icon: CogIcon }
 ];
 
-const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ 
-  isOpen = true, 
-  onToggle 
+const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
+  isOpen = true,
+  onToggle
 }) => (
   <aside className={cn(
     "surface-elevated border-r border-border transition-all duration-300",
@@ -410,17 +471,17 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         )}
       </div>
     </div>
-    
+
     <nav className="p-4 space-y-2">
       {navigationItems.map((item) => (
         <NavigationItem key={item.href} item={item} isCollapsed={!isOpen} />
       ))}
     </nav>
-    
+
     <div className="absolute bottom-4 left-4 right-4">
-      <Button 
-        variant="ghost" 
-        size="sm" 
+      <Button
+        variant="ghost"
+        size="sm"
         onClick={onToggle}
         className="w-full justify-center"
       >
@@ -432,6 +493,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 ```
 
 #### CriticalWeaknessCard (High-Density Data Display)
+
 ```typescript
 interface CriticalWeaknessCardProps {
   weaknesses: SystemicWeakness[];
@@ -448,9 +510,9 @@ interface SystemicWeakness {
   riskIndex: number;
 }
 
-const CriticalWeaknessCard: React.FC<CriticalWeaknessCardProps> = ({ 
-  weaknesses, 
-  isLoading 
+const CriticalWeaknessCard: React.FC<CriticalWeaknessCardProps> = ({
+  weaknesses,
+  isLoading
 }) => (
   <div className="data-card">
     <div className="flex items-center justify-between">
@@ -462,7 +524,7 @@ const CriticalWeaknessCard: React.FC<CriticalWeaknessCardProps> = ({
         View Logic Map
       </Button>
     </div>
-    
+
     {isLoading ? (
       <div className="space-y-3">
         {[1, 2, 3].map(i => <SystemicWeaknessSkeleton key={i} />)}
@@ -474,7 +536,7 @@ const CriticalWeaknessCard: React.FC<CriticalWeaknessCardProps> = ({
         ))}
       </div>
     ) : (
-      <EmptyState 
+      <EmptyState
         icon={CheckCircle}
         message="No critical weaknesses detected"
         description="System analysis shows stable patterns"
@@ -483,8 +545,8 @@ const CriticalWeaknessCard: React.FC<CriticalWeaknessCardProps> = ({
   </div>
 );
 
-const SystemicWeaknessItem: React.FC<{ weakness: SystemicWeakness }> = ({ 
-  weakness 
+const SystemicWeaknessItem: React.FC<{ weakness: SystemicWeakness }> = ({
+  weakness
 }) => (
   <div className={cn(
     "p-3 rounded-lg surface-elevated hover:bg-surface/80 transition-colors cursor-pointer",
@@ -504,24 +566,26 @@ const SystemicWeaknessItem: React.FC<{ weakness: SystemicWeakness }> = ({
       </div>
       <RiskIndexMeter value={weakness.confidence} size={32} />
     </div>
-    
-    <SystemicConfidenceBar 
+
+    <SystemicConfidenceBar
       confidence={weakness.confidence}
       severity={weakness.severity}
     />
   </div>
 );
 ```
+
 #### RecentFailuresFeed (Vertical Data Feed)
+
 ```typescript
 interface RecentFailuresFeedProps {
   failures: FailureEvent[];
   isLoading?: boolean;
 }
 
-const RecentFailuresFeed: React.FC<RecentFailuresFeedProps> = ({ 
-  failures, 
-  isLoading 
+const RecentFailuresFeed: React.FC<RecentFailuresFeedProps> = ({
+  failures,
+  isLoading
 }) => (
   <div className="data-card">
     <div className="flex items-center space-x-2 mb-4">
@@ -529,7 +593,7 @@ const RecentFailuresFeed: React.FC<RecentFailuresFeedProps> = ({
       <h3 className="text-lg font-semibold">Recent Practice Sessions</h3>
       <span className="text-caption text-muted-foreground">(Last 7 Days)</span>
     </div>
-    
+
     {isLoading ? (
       <div className="space-y-2">
         {[1, 2, 3, 4].map(i => <FailureEventSkeleton key={i} />)}
@@ -541,7 +605,7 @@ const RecentFailuresFeed: React.FC<RecentFailuresFeedProps> = ({
         ))}
       </div>
     ) : (
-      <EmptyState 
+      <EmptyState
         icon={CheckCircle}
         message="No recent failures"
         description="System stability maintained"
@@ -558,24 +622,24 @@ const FailureEventCard: React.FC<{ failure: FailureEvent }> = ({ failure }) => (
           <span className="font-medium text-sm truncate">{failure.problemTitle}</span>
           <TechnicalDifficultyBadge difficulty={failure.problemDifficulty} />
         </div>
-        
+
         <div className="flex items-center space-x-2 text-caption text-muted-foreground mb-2">
           <Clock className="w-3 h-3" />
           <span>{formatDistanceToNow(failure.timestamp)} ago</span>
           <span>•</span>
           <span>{failure.attemptNumber} attempts</span>
         </div>
-        
+
         {failure.analysis?.rootCause && (
           <div className="flex items-center space-x-2">
-            <RootCauseBadge 
+            <RootCauseBadge
               rootCause={failure.analysis.rootCause}
               confidence={failure.analysis.confidence}
             />
           </div>
         )}
       </div>
-      
+
       <div className="flex-shrink-0 ml-3">
         <ConfidenceIndicator confidence={failure.analysis?.confidence || 0} />
       </div>
@@ -585,24 +649,25 @@ const FailureEventCard: React.FC<{ failure: FailureEvent }> = ({ failure }) => (
 ```
 
 #### FailureRiskWidget
+
 ```typescript
 interface FailureRiskWidgetProps {
   prediction?: RiskPrediction;
   isLoading?: boolean;
 }
 
-const FailureRiskWidget: React.FC<FailureRiskWidgetProps> = ({ 
-  prediction, 
-  isLoading 
+const FailureRiskWidget: React.FC<FailureRiskWidgetProps> = ({
+  prediction,
+  isLoading
 }) => (
   <div className="card p-6">
     <h3 className="text-lg font-semibold mb-4">Failure Risk Prediction</h3>
-    
+
     {isLoading ? (
       <RiskWidgetSkeleton />
     ) : prediction ? (
       <div className="text-center">
-        <CircularProgress 
+        <CircularProgress
           value={prediction.riskPercentage}
           size={120}
           strokeWidth={8}
@@ -629,6 +694,7 @@ const FailureRiskWidget: React.FC<FailureRiskWidgetProps> = ({
 ```
 
 #### MiniKnowledgeGraph
+
 ```typescript
 interface MiniKnowledgeGraphProps {
   nodes: GraphNode[];
@@ -636,17 +702,17 @@ interface MiniKnowledgeGraphProps {
   isLoading?: boolean;
 }
 
-const MiniKnowledgeGraph: React.FC<MiniKnowledgeGraphProps> = ({ 
-  nodes, 
-  edges, 
-  isLoading 
+const MiniKnowledgeGraph: React.FC<MiniKnowledgeGraphProps> = ({
+  nodes,
+  edges,
+  isLoading
 }) => (
   <div className="card p-6">
     <div className="flex items-center justify-between mb-4">
       <h3 className="text-lg font-semibold">Knowledge Graph</h3>
       <Button variant="ghost" size="sm">Explore Full Graph</Button>
     </div>
-    
+
     <div className="h-64 bg-muted rounded-lg">
       {isLoading ? (
         <GraphSkeleton />
@@ -675,6 +741,7 @@ const MiniKnowledgeGraph: React.FC<MiniKnowledgeGraphProps> = ({
 **Loading States**: Skeleton components for each widget
 **Error States**: Individual error boundaries per widget
 **Empty States**: Custom messages for each data type
+
 ### Graph Explorer Page (/graph) - Full-Canvas Interaction
 
 **Layout Structure**: Full-bleed React Flow viewport with overlayed minimaps and bottom-sheet drawers for node details
@@ -682,19 +749,20 @@ const MiniKnowledgeGraph: React.FC<MiniKnowledgeGraphProps> = ({
 **Design Focus**: Interactive React Flow canvas for tracing node relationships and event chains
 
 **Data Fetching**:
+
 ```typescript
 const useGraphData = () => {
   const [filters, setFilters] = useState<GraphFilters>({
     topics: [],
     rootCauseTypes: [],
     dateRange: { start: null, end: null },
-    confidenceThreshold: 0.5
+    confidenceThreshold: 0.5,
   });
 
   const { data: graphData, isLoading } = useQuery({
-    queryKey: ['graph', 'full', filters],
+    queryKey: ["graph", "full", filters],
     queryFn: () => api.graph.getFullGraph(filters),
-    staleTime: 5 * 60 * 1000 // 5 minutes
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   return { graphData, filters, setFilters, isLoading };
@@ -702,6 +770,7 @@ const useGraphData = () => {
 ```
 
 #### GraphExplorerLayout
+
 ```typescript
 const GraphExplorerLayout: React.FC = () => {
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
@@ -710,26 +779,26 @@ const GraphExplorerLayout: React.FC = () => {
 
   return (
     <div className="flex h-full">
-      <GraphFilterSidebar 
+      <GraphFilterSidebar
         isOpen={isFilterSidebarOpen}
         onToggle={() => setIsFilterSidebarOpen(!isFilterSidebarOpen)}
         filters={filters}
         onFiltersChange={setFilters}
       />
-      
+
       <div className="flex-1 relative">
-        <GraphCanvas 
+        <GraphCanvas
           nodes={graphData?.nodes || []}
           edges={graphData?.edges || []}
           onNodeClick={setSelectedNode}
         />
-        
+
         <GraphControls className="absolute top-4 left-4" />
         <GraphMinimap className="absolute bottom-4 right-4" />
         <GraphSearchBar className="absolute top-4 right-4" />
       </div>
 
-      <NodeDetailDrawer 
+      <NodeDetailDrawer
         node={selectedNode}
         isOpen={!!selectedNode}
         onClose={() => setSelectedNode(null)}
@@ -740,6 +809,7 @@ const GraphExplorerLayout: React.FC = () => {
 ```
 
 #### GraphFilterSidebar
+
 ```typescript
 interface GraphFilterSidebarProps {
   isOpen: boolean;
@@ -767,28 +837,28 @@ const GraphFilterSidebar: React.FC<GraphFilterSidebarProps> = ({
       </div>
 
       <FilterSection title="Topics">
-        <TopicFilter 
+        <TopicFilter
           selected={filters.topics}
           onChange={(topics) => onFiltersChange({ ...filters, topics })}
         />
       </FilterSection>
 
       <FilterSection title="Root Cause Types">
-        <RootCauseTypeFilter 
+        <RootCauseTypeFilter
           selected={filters.rootCauseTypes}
           onChange={(types) => onFiltersChange({ ...filters, rootCauseTypes: types })}
         />
       </FilterSection>
 
       <FilterSection title="Date Range">
-        <DateRangeFilter 
+        <DateRangeFilter
           range={filters.dateRange}
           onChange={(dateRange) => onFiltersChange({ ...filters, dateRange })}
         />
       </FilterSection>
 
       <FilterSection title="Confidence Threshold">
-        <ConfidenceSlider 
+        <ConfidenceSlider
           value={filters.confidenceThreshold}
           onChange={(threshold) => onFiltersChange({ ...filters, confidenceThreshold: threshold })}
         />
@@ -799,6 +869,7 @@ const GraphFilterSidebar: React.FC<GraphFilterSidebarProps> = ({
 ```
 
 #### GraphCanvas
+
 ```typescript
 interface GraphCanvasProps {
   nodes: GraphNode[];
@@ -830,7 +901,7 @@ const GraphCanvas: React.FC<GraphCanvasProps> = ({ nodes, edges, onNodeClick }) 
     >
       <Background />
       <Controls />
-      <MiniMap 
+      <MiniMap
         nodeStrokeColor={(n) => getNodeColor(n.type)}
         nodeColor={(n) => getNodeColor(n.type)}
         nodeBorderRadius={8}
@@ -840,7 +911,9 @@ const GraphCanvas: React.FC<GraphCanvasProps> = ({ nodes, edges, onNodeClick }) 
   );
 };
 ```
+
 #### NodeDetailDrawer
+
 ```typescript
 interface NodeDetailDrawerProps {
   node: GraphNode | null;
@@ -848,10 +921,10 @@ interface NodeDetailDrawerProps {
   onClose: () => void;
 }
 
-const NodeDetailDrawer: React.FC<NodeDetailDrawerProps> = ({ 
-  node, 
-  isOpen, 
-  onClose 
+const NodeDetailDrawer: React.FC<NodeDetailDrawerProps> = ({
+  node,
+  isOpen,
+  onClose
 }) => (
   <Sheet open={isOpen} onOpenChange={onClose}>
     <SheetContent side="right" className="w-96">
@@ -866,7 +939,7 @@ const NodeDetailDrawer: React.FC<NodeDetailDrawerProps> = ({
               </div>
             </div>
           </SheetHeader>
-          
+
           <div className="py-6 space-y-6">
             <NodeProperties node={node} />
             <NodeRelationships nodeId={node.id} />
@@ -897,126 +970,40 @@ const NodeRelationships: React.FC<{ nodeId: string }> = ({ nodeId }) => {
 };
 ```
 
+#### Topic Explorer Tab (`/graph` → Topic Explorer) — Drill-Down Curriculum Tree
+
+- **Default Catalogue View (`activeTopicId === null`)**: Preserves the dark Praxis background (`#131313` / elevated `#111116`), coral-orange brand focus accents, blue/amber/purple tier chips, search bar (deep-searching main domains, pattern names, and summaries), and tier filters (`All`, `Basic`, `Intermediate`, `Advanced`) across the 12 main domains (`arrays`, `binary-search`, `strings`, `linked-list`, `stack-queue`, `trees`, `heap-priority-queue`, `greedy`, `backtracking`, `graphs`, `dynamic-programming`, `bit-manipulation`).
+- **Drill-Down Tree View (`activeTopicId !== null`)**:
+  - Selecting any main topic **hides the entire main-topic catalogue** and removes the old separate subtopic container.
+  - Renders the selected domain as a green root node inside a deterministic React Flow + Dagre tree (`ExplorerTreeNode`), branching smoothly into `Foundation` (blue), `Intermediate` (amber), and `Advanced` (purple) tier nodes for large/multi-tier domains (`>= 6` patterns or `>= 2` tiers), plus a dashed emerald `Cross-Topic Links` branch for canonical cross-domain patterns.
+  - Selecting a pattern highlights it with purple active styling and updates the practice panel without navigating away or hiding the tree.
+- **Navigation & Filter Restoration**: Top control bar provides `Back to All Topics` (`Escape` shortcut), breadcrumb navigation (`All Topics / <Domain> / <Pattern>`), scoped pattern search and tier filters, and floating `Fit View`. Returning to all topics restores the exact prior main-topic search query and tier filter via `savedFilterRef`.
+- **Practice Panel (Desktop Left Pane / Mobile Slide-Up Bottom Sheet)**: Displays node tier badge, summary, time/space complexity, learning objectives, clickable prerequisite / related / unlocks chips (jumping straight to the owning domain tree), verified practice problems with live `useSubmissionsList` status vs `External practice · Not attempted`, explicit `Premium` badges for paid LeetCode items, preserved `Solve in Praxis` `/problems/<slug>` links, and separated Learning Resources.
+- **Responsive & Accessibility Behaviour**:
+  - Desktop (`>= 900px`): Horizontal LR Dagre tree alongside fixed left-side scrollable practice panel.
+  - Mobile (`< 900px`, down to `320px`): Vertically scrollable indented spine tree with curved elbow connectors, full-size wrapped node labels, touch-friendly controls, slide-up modal practice sheet (`role="dialog"`, `aria-modal="true"`), zero page-level horizontal overflow, and preserved selection across orientation changes.
+  - Keyboard navigation (`Tab`, `Enter`, `Escape`), high-contrast coral-orange focus indicators, `aria-pressed` node state, and `prefers-reduced-motion` transition suppression (no node dragging or continuous animation loops).
+
+See [`DSA_CURRICULUM.md`](DSA_CURRICULUM.md), [`DSA_CURRICULUM_SOURCES.md`](DSA_CURRICULUM_SOURCES.md), and [`TOPIC_EXPLORER_PROGRESS.md`](TOPIC_EXPLORER_PROGRESS.md).
+
 ### AI Diagnosis Page (/diagnosis) - Split-Pane RAG Interface
 
-**Layout Structure**: Vertically stacked split-pane (60/40) maintaining context of AI conversation while reviewing retrieved evidence cards  
+**Layout Structure**:
 
-**Design Focus**: Split-pane chat interface with a live "Evidence Panel" for RAG transparency
+- **Desktop (`>= 768px`)**: Collapsible split-pane (`flex-1` ~62% chat / `38%` right details & evidence panel) with an `Expand Chat` / `Explanation & Evidence` toggle in the header so chat can reclaim 100% width while preserving instant panel access.
+- **Mobile (`< 768px`)**: Full-height chat viewport above the bottom navigation rail, with a segmented `Chat | Explanation | Evidence` switcher and one-tap navigation from diagnosis cards.
 
-**Data Fetching**:
-```typescript
-const useDiagnosisData = () => {
-  const [messages, setMessages] = useState<DiagnosisMessage[]>([]);
-  const [currentEvidence, setCurrentEvidence] = useState<Evidence[]>([]);
+**Design Focus**:
 
-  const { mutate: askQuestion, isLoading } = useMutation({
-    mutationFn: (question: string) => api.diagnosis.ask(question),
-    onSuccess: (response) => {
-      setMessages(prev => [
-        ...prev,
-        { type: 'user', content: question },
-        { type: 'assistant', content: response.answer, evidence: response.evidence }
-      ]);
-      setCurrentEvidence(response.evidence);
-    }
-  });
+- Chat stream (`ChatBubbleV2`) with SSE stage progress (`DiagnosisStatusLine`), error/retry handling, saved conversation restoration (`sessionStorage` restores both chat bubbles and active panel entries including inline Mermaid), and inline Markdown/code/Mermaid rendering (`DiagnosisMarkdown` + `SafeMermaidDiagram`).
+- No Interactive Canvas, drag-and-drop node editing, or React Flow graph toolbar in Diagnosis Chat — inline Mermaid fenced code blocks (` ```mermaid `) are the sole diagram format (alongside `PlanDiagramPanel` for 7-day study plans). Diagrams are selected contextually via `mermaid-planner.ts` using `DiagnosisDecision` and validated evidence (personalised recommendations, learning roadmaps, failure reasoning, algorithm explanations, concept dependencies, multi-step strategies, and architecture), omitted on simple factual/counting questions and non-answer gates (`no_history`, `insufficient_evidence`, `clarify`), deduplicated inside `DiagnosisMarkdown`, never duplicated against legacy `mermaidFallback`, rendered with `securityLevel: 'strict'`, `htmlLabels: false`, untrusted HTML/link stripping, responsive `max-w-full` scroll containment without page-level overflow, and a readable source fallback for invalid syntax.
+- Dedicated `🧠 AI Explanation` and `🔬 RAG Evidence` tabs (`DynamicExplanationPanel`, `DynamicRAGEvidencePanel`, `SubmissionReviewPanel`, `ErrorLocationPanel`, `FailingTestsPanel`, `PastFailureTimeline`) plus `SessionHistoryDropdown`.
 
-  return { messages, askQuestion, isLoading, currentEvidence };
-};
-```
+**Implemented Component Composition** (`src/app/diagnosis/page.tsx`):
 
-#### DiagnosisLayout
-```typescript
-const DiagnosisLayout: React.FC = () => {
-  const { messages, askQuestion, isLoading, currentEvidence } = useDiagnosisData();
-
-  return (
-    <div className="flex h-full">
-      <div className="flex-1 flex flex-col">
-        <ChatHeader />
-        <ChatMessages messages={messages} isLoading={isLoading} />
-        <ChatInput onSendMessage={askQuestion} disabled={isLoading} />
-      </div>
-      
-      <EvidencePanel evidence={currentEvidence} />
-    </div>
-  );
-};
-```
-
-#### ChatMessages
-```typescript
-interface ChatMessagesProps {
-  messages: DiagnosisMessage[];
-  isLoading?: boolean;
-}
-
-const ChatMessages: React.FC<ChatMessagesProps> = ({ messages, isLoading }) => (
-  <div className="flex-1 overflow-auto p-6 space-y-4">
-    {messages.length === 0 && <WelcomeMessage />}
-    
-    {messages.map((message, index) => (
-      <ChatMessage key={index} message={message} />
-    ))}
-    
-    {isLoading && <TypingIndicator />}
-  </div>
-);
-
-const ChatMessage: React.FC<{ message: DiagnosisMessage }> = ({ message }) => (
-  <div className={cn(
-    "flex",
-    message.type === 'user' ? 'justify-end' : 'justify-start'
-  )}>
-    <div className={cn(
-      "max-w-2xl p-4 rounded-lg",
-      message.type === 'user' 
-        ? 'bg-primary text-primary-foreground' 
-        : 'bg-muted'
-    )}>
-      <ReactMarkdown className="prose prose-sm dark:prose-invert">
-        {message.content}
-      </ReactMarkdown>
-      
-      {message.evidence && (
-        <div className="mt-3 pt-3 border-t border-border/50">
-          <EvidenceCitations evidence={message.evidence} />
-        </div>
-      )}
-    </div>
-  </div>
-);
-```
-#### EvidencePanel
-```typescript
-interface EvidencePanelProps {
-  evidence: Evidence[];
-}
-
-const EvidencePanel: React.FC<EvidencePanelProps> = ({ evidence }) => (
-  <aside className="w-80 border-l bg-muted/50">
-    <div className="p-4 border-b">
-      <h3 className="font-semibold">Evidence Used</h3>
-      <p className="text-sm text-muted-foreground">
-        RAG retrieval transparency
-      </p>
-    </div>
-    
-    <div className="p-4 space-y-3 overflow-auto">
-      {evidence.map((item, index) => (
-        <EvidenceCard key={index} evidence={item} />
-      ))}
-      
-      {evidence.length === 0 && (
-        <div className="text-center py-8 text-muted-foreground">
-          <Brain className="w-8 h-8 mx-auto mb-2 opacity-50" />
-          <p className="text-sm">Evidence will appear here during analysis</p>
-        </div>
-      )}
-    </div>
-  </aside>
-);
-```
+- Hook: `useDiagnosisData()` (`src/hooks/useDiagnosisData.ts`) — SSE streaming to `POST /api/diagnosis/generate`, stage timings, session history persistence, and retry support.
+- Chat Column: `ChatBubbleV2` + `DiagnosisMarkdown` + `SafeMermaidDiagram` + `DiagnosisStatusLine`.
+- Explanation & Evidence Pane: `DynamicExplanationPanel` (Markdown + inline Mermaid + complexity + test cases + practice links + feedback), `DynamicRAGEvidencePanel` (personal historical, external GitHub/CSV, and validated web evidence), `PlanDiagramPanel` (Mermaid study plan), `SubmissionReviewPanel`, `ErrorLocationPanel`, `FailingTestsPanel`, `ConceptBulletsPanel`, `PastFailureTimeline`, and `SessionHistoryDropdown`.
 
 ### Problem Tracker Page (/problems) - Data-Rich Vertical Feed
 
@@ -1025,22 +1012,36 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({ evidence }) => (
 **Design Focus**: High-density information with expandable detailed views
 
 **Data Fetching**:
+
 ```typescript
 const useProblemsData = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 50 });
-  const [sorting, setSorting] = useState({ field: 'lastAttempted', direction: 'desc' });
+  const [sorting, setSorting] = useState({
+    field: "lastAttempted",
+    direction: "desc",
+  });
   const [filters, setFilters] = useState<ProblemFilters>({});
 
   const { data, isLoading } = useQuery({
-    queryKey: ['problems', pagination, sorting, filters],
-    queryFn: () => api.problems.getAll({ pagination, sorting, filters })
+    queryKey: ["problems", pagination, sorting, filters],
+    queryFn: () => api.problems.getAll({ pagination, sorting, filters }),
   });
 
-  return { data, isLoading, pagination, setPagination, sorting, setSorting, filters, setFilters };
+  return {
+    data,
+    isLoading,
+    pagination,
+    setPagination,
+    sorting,
+    setSorting,
+    filters,
+    setFilters,
+  };
 };
 ```
 
 #### ProblemsTable
+
 ```typescript
 interface ProblemsTableProps {
   problems: Problem[];
@@ -1049,11 +1050,11 @@ interface ProblemsTableProps {
   onSort: (field: string) => void;
 }
 
-const ProblemsTable: React.FC<ProblemsTableProps> = ({ 
-  problems, 
-  isLoading, 
-  sorting, 
-  onSort 
+const ProblemsTable: React.FC<ProblemsTableProps> = ({
+  problems,
+  isLoading,
+  sorting,
+  onSort
 }) => {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
@@ -1089,7 +1090,7 @@ const ProblemsTable: React.FC<ProblemsTableProps> = ({
           ) : (
             problems.map((problem) => (
               <React.Fragment key={problem.id}>
-                <ProblemTableRow 
+                <ProblemTableRow
                   problem={problem}
                   isExpanded={expandedRow === problem.id}
                   onToggleExpanded={() => setExpandedRow(
@@ -1112,7 +1113,7 @@ const ProblemExpandedRow: React.FC<{ problem: Problem }> = ({ problem }) => (
   <TableRow>
     <TableCell colSpan={8} className="p-0">
       <div className="p-6 border-t bg-muted/25">
-        <CodeDiffViewer 
+        <CodeDiffViewer
           oldCode={problem.lastFailedAttempt?.code}
           newCode={problem.acceptedAttempt?.code}
           language={problem.language}
@@ -1122,6 +1123,7 @@ const ProblemExpandedRow: React.FC<{ problem: Problem }> = ({ problem }) => (
   </TableRow>
 );
 ```
+
 ### Problem Detail Page (/problems/[id]) - Structured Document Layout
 
 **Layout Structure**: Chronological submission history, root cause analysis, and recommended learning strategies in structured document layout
@@ -1129,21 +1131,22 @@ const ProblemExpandedRow: React.FC<{ problem: Problem }> = ({ problem }) => (
 **Design Focus**: Deep-dive analytical view with comprehensive failure context
 
 **Data Fetching**:
+
 ```typescript
 const useProblemDetail = (problemId: string) => {
   const { data: problem } = useQuery({
-    queryKey: ['problem', problemId],
-    queryFn: () => api.problems.getById(problemId)
+    queryKey: ["problem", problemId],
+    queryFn: () => api.problems.getById(problemId),
   });
 
   const { data: submissions } = useQuery({
-    queryKey: ['problem-submissions', problemId],
-    queryFn: () => api.submissions.getByProblem(problemId)
+    queryKey: ["problem-submissions", problemId],
+    queryFn: () => api.submissions.getByProblem(problemId),
   });
 
   const { data: similarProblems } = useQuery({
-    queryKey: ['similar-problems', problemId],
-    queryFn: () => api.problems.getSimilar(problemId)
+    queryKey: ["similar-problems", problemId],
+    queryFn: () => api.problems.getSimilar(problemId),
   });
 
   return { problem, submissions, similarProblems };
@@ -1151,6 +1154,7 @@ const useProblemDetail = (problemId: string) => {
 ```
 
 #### ProblemDetailLayout
+
 ```typescript
 const ProblemDetailLayout: React.FC<{ problemId: string }> = ({ problemId }) => {
   const { problem, submissions, similarProblems } = useProblemDetail(problemId);
@@ -1169,6 +1173,7 @@ const ProblemDetailLayout: React.FC<{ problemId: string }> = ({ problemId }) => 
 ```
 
 #### SubmissionTimeline
+
 ```typescript
 interface SubmissionTimelineProps {
   submissions: Submission[];
@@ -1179,7 +1184,7 @@ const SubmissionTimeline: React.FC<SubmissionTimelineProps> = ({ submissions }) 
     <h3 className="text-lg font-semibold mb-6">Submission History</h3>
     <div className="space-y-4">
       {submissions?.map((submission, index) => (
-        <TimelineItem 
+        <TimelineItem
           key={submission.id}
           submission={submission}
           isLast={index === submissions.length - 1}
@@ -1189,9 +1194,9 @@ const SubmissionTimeline: React.FC<SubmissionTimelineProps> = ({ submissions }) 
   </div>
 );
 
-const TimelineItem: React.FC<{ submission: Submission; isLast: boolean }> = ({ 
-  submission, 
-  isLast 
+const TimelineItem: React.FC<{ submission: Submission; isLast: boolean }> = ({
+  submission,
+  isLast
 }) => (
   <div className="flex">
     <div className="flex flex-col items-center mr-4">
@@ -1201,7 +1206,7 @@ const TimelineItem: React.FC<{ submission: Submission; isLast: boolean }> = ({
       )} />
       {!isLast && <div className="flex-1 w-px bg-border mt-2" />}
     </div>
-    
+
     <div className="flex-1 pb-6">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center space-x-2">
@@ -1212,9 +1217,9 @@ const TimelineItem: React.FC<{ submission: Submission; isLast: boolean }> = ({
         </div>
         <Button variant="ghost" size="sm">View Code</Button>
       </div>
-      
+
       {submission.analysis?.rootCause && (
-        <RootCauseBadge 
+        <RootCauseBadge
           rootCause={submission.analysis.rootCause}
           confidence={submission.analysis.confidence}
         />
@@ -1245,10 +1250,12 @@ const SettingsLayout: React.FC = () => {
   );
 };
 ```
+
 ## 🧩 Global Intelligence Components
 
 ### Navigation Components
-```typescript
+
+````typescript
 #### NavigationItem
 ```typescript
 interface NavigationItemProps {
@@ -1262,12 +1269,12 @@ const NavigationItem: React.FC<NavigationItemProps> = ({ item, isCollapsed }) =>
 
   return (
     <Link href={item.href}>
-      <motion.div 
+      <motion.div
         className={cn(
           "flex items-center space-x-3 px-3 py-3 rounded-lg transition-all duration-200",
           "hover:bg-surface/80 hover:scale-[1.02]",
-          isActive 
-            ? "bg-primary/10 text-primary border border-primary/20" 
+          isActive
+            ? "bg-primary/10 text-primary border border-primary/20"
             : "text-muted-foreground hover:text-foreground",
           isCollapsed && "justify-center px-2"
         )}
@@ -1279,12 +1286,12 @@ const NavigationItem: React.FC<NavigationItemProps> = ({ item, isCollapsed }) =>
           isActive ? "text-primary" : "text-muted-foreground",
           isCollapsed ? "w-5 h-5" : "w-4 h-4"
         )} />
-        
+
         {!isCollapsed && (
           <>
             <span className="font-medium text-sm">{item.label}</span>
             {item.badge && (
-              <motion.span 
+              <motion.span
                 className="ml-auto text-micro bg-primary/20 text-primary px-2 py-0.5 rounded-full"
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
@@ -1299,11 +1306,12 @@ const NavigationItem: React.FC<NavigationItemProps> = ({ item, isCollapsed }) =>
     </Link>
   );
 };
-```
+````
 
 ### Intelligence Display Components
 
 #### SystemicConfidenceBar
+
 ```typescript
 interface SystemicConfidenceBarProps {
   confidence: number;
@@ -1329,7 +1337,7 @@ const SystemicConfidenceBar: React.FC<SystemicConfidenceBarProps> = ({
   return (
     <div className={cn("space-y-1", className)}>
       <div className="w-full bg-surface rounded-full h-1.5 overflow-hidden">
-        <motion.div 
+        <motion.div
           className={cn("h-full rounded-full transition-all duration-500", getSeverityColor(severity))}
           initial={{ width: 0 }}
           animate={{ width: `${confidence * 100}%` }}
@@ -1342,6 +1350,7 @@ const SystemicConfidenceBar: React.FC<SystemicConfidenceBarProps> = ({
 ```
 
 #### RiskIndexMeter (Enhanced Circular Progress)
+
 ```typescript
 interface RiskIndexMeterProps {
   value: number;
@@ -1361,7 +1370,7 @@ const RiskIndexMeter: React.FC<RiskIndexMeterProps> = ({
   const radius = (size - strokeWidth) / 2;
   const circumference = radius * 2 * Math.PI;
   const offset = circumference - (value / 100) * circumference;
-  
+
   const getRiskColor = (value: number) => {
     if (value < 30) return { color: 'text-success', bg: 'rgba(34, 197, 94, 0.1)' };
     if (value < 70) return { color: 'text-warning', bg: 'rgba(245, 158, 11, 0.1)' };
@@ -1373,14 +1382,14 @@ const RiskIndexMeter: React.FC<RiskIndexMeterProps> = ({
   return (
     <div className={cn("relative", className)}>
       {showPulse && value > 70 && (
-        <div 
+        <div
           className="absolute inset-0 rounded-full animate-ping"
           style={{ backgroundColor: bg }}
         />
       )}
-      
-      <svg 
-        width={size} 
+
+      <svg
+        width={size}
         height={size}
         className="transform -rotate-90"
       >
@@ -1394,7 +1403,7 @@ const RiskIndexMeter: React.FC<RiskIndexMeterProps> = ({
           fill="transparent"
           opacity={0.3}
         />
-        
+
         {/* Progress circle */}
         <motion.circle
           cx={size / 2}
@@ -1413,7 +1422,7 @@ const RiskIndexMeter: React.FC<RiskIndexMeterProps> = ({
           }}
         />
       </svg>
-      
+
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="text-center">
           <span className={cn("font-bold", color, size > 60 ? "text-xl" : "text-lg")}>
@@ -1428,7 +1437,8 @@ const RiskIndexMeter: React.FC<RiskIndexMeterProps> = ({
   );
 };
 ```
-```
+
+````
 
 #### RootCauseBadge (Enhanced with Severity Indicators)
 ```typescript
@@ -1441,40 +1451,40 @@ interface RootCauseBadgeProps {
 }
 
 const ROOT_CAUSE_CATEGORIES = {
-  'boundary-condition-error': { 
+  'boundary-condition-error': {
     color: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
-    icon: AlertTriangle 
+    icon: AlertTriangle
   },
-  'algorithm-selection-mistake': { 
+  'algorithm-selection-mistake': {
     color: 'bg-error/20 text-error border-error/30',
-    icon: XCircle 
+    icon: XCircle
   },
-  'pattern-recognition-gap': { 
+  'pattern-recognition-gap': {
     color: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-    icon: Eye 
+    icon: Eye
   },
-  'performance-bottleneck': { 
+  'performance-bottleneck': {
     color: 'bg-warning/20 text-warning border-warning/30',
-    icon: Zap 
+    icon: Zap
   },
-  'systemic-architecture-flaw': { 
+  'systemic-architecture-flaw': {
     color: 'bg-primary/20 text-primary border-primary/30',
-    icon: AlertTriangle 
+    icon: AlertTriangle
   }
 } as const;
 
-const RootCauseBadge: React.FC<RootCauseBadgeProps> = ({ 
-  rootCause, 
-  confidence, 
+const RootCauseBadge: React.FC<RootCauseBadgeProps> = ({
+  rootCause,
+  confidence,
   severity = 'medium',
   size = 'md',
   showPulse = false
 }) => {
   const category = ROOT_CAUSE_CATEGORIES[rootCause] || ROOT_CAUSE_CATEGORIES['boundary-condition-error'];
   const Icon = category.icon;
-  
+
   return (
-    <motion.span 
+    <motion.span
       className={cn(
         "inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border font-medium",
         "transition-all duration-200 hover:scale-105",
@@ -1491,11 +1501,11 @@ const RootCauseBadge: React.FC<RootCauseBadgeProps> = ({
         "flex-shrink-0",
         size === 'sm' ? "w-3 h-3" : size === 'lg' ? "w-5 h-5" : "w-4 h-4"
       )} />
-      
+
       <span className="truncate max-w-32">
         {formatRootCauseName(rootCause)}
       </span>
-      
+
       {confidence && (
         <span className="opacity-80 font-semibold">
           {Math.round(confidence * 100)}%
@@ -1511,8 +1521,9 @@ const formatRootCauseName = (rootCause: string): string => {
     .map(word => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 };
-```
-```
+````
+
+````
 #### Enhanced Code Diff Viewer (Myers Diff with Reveal Animation)
 ```typescript
 interface CodeDiffViewerProps {
@@ -1560,12 +1571,12 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
           </Button>
           <TechnicalLanguageBadge language={language} />
         </div>
-        
+
         <div className="flex items-center space-x-4 text-caption">
           <DiffStats diff={diff} />
         </div>
       </div>
-      
+
       {/* Expandable Diff Content with Myers Diff Reveal Animation */}
       <AnimatePresence>
         {isExpanded && (
@@ -1573,7 +1584,7 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ 
+            transition={{
               height: { duration: 0.3, ease: "easeOut" },
               opacity: { duration: 0.2, delay: enableRevealAnimation ? 0.1 : 0 }
             }}
@@ -1596,12 +1607,12 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
                   const change = diff.changes.find(c => c.lineNumber === lineNumber);
                   return {
                     style: {
-                      backgroundColor: change?.type === 'addition' 
+                      backgroundColor: change?.type === 'addition'
                         ? 'rgba(34, 197, 94, 0.15)'
                         : change?.type === 'deletion'
                         ? 'rgba(239, 68, 68, 0.15)'
                         : 'transparent',
-                      borderLeft: change?.type 
+                      borderLeft: change?.type
                         ? `3px solid ${change.type === 'addition' ? 'rgb(34, 197, 94)' : 'rgb(239, 68, 68)'}`
                         : 'none',
                       paddingLeft: change?.type ? '0.5rem' : '0.75rem'
@@ -1612,7 +1623,7 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
                 {newCode}
               </SyntaxHighlighter>
             </div>
-            
+
             {/* Diff Analysis Footer */}
             <div className="p-4 border-t border-border bg-surface/50">
               <DiffAnalysisInsights diff={diff} />
@@ -1645,7 +1656,7 @@ const DiffAnalysisInsights: React.FC<{ diff: MyersDiffResult }> = ({ diff }) => 
     <h4 className="font-medium text-sm">Pattern Analysis</h4>
     <div className="flex flex-wrap gap-2">
       {diff.patterns.map((pattern, index) => (
-        <span 
+        <span
           key={index}
           className="text-micro px-2 py-1 bg-primary/10 text-primary rounded"
         >
@@ -1667,22 +1678,22 @@ interface MyersDiffResult {
 const computeMyersDiff = (oldCode: string, newCode: string): MyersDiffResult => {
   const oldLines = oldCode.split('\n');
   const newLines = newCode.split('\n');
-  
+
   // Implement Myers diff algorithm
   const changes: DiffChange[] = [];
   const patterns: string[] = [];
-  
+
   // Pattern detection for common failure types
   if (detectBoundaryConditionChanges(oldLines, newLines)) {
     patterns.push('Boundary Condition Fix');
   }
-  
+
   if (detectAlgorithmRefactoring(oldLines, newLines)) {
     patterns.push('Algorithm Optimization');
   }
-  
+
   // ... diff computation logic
-  
+
   return {
     changes,
     additions: changes.filter(c => c.type === 'addition').length,
@@ -1690,8 +1701,9 @@ const computeMyersDiff = (oldCode: string, newCode: string): MyersDiffResult => 
     patterns
   };
 };
-```
-```
+````
+
+````
 
 #### Neo4j Graph Node Component (Enhanced for Knowledge Graph)
 ```typescript
@@ -1715,38 +1727,38 @@ interface Neo4jNodeProps {
 const Neo4jNode: React.FC<Neo4jNodeProps> = ({ data, selected, isHighlighted }) => {
   const getNodeStyling = (type: string, severity?: string) => {
     const baseStyles = {
-      Problem: { 
-        bg: 'bg-blue-500', 
-        border: 'border-blue-400', 
+      Problem: {
+        bg: 'bg-blue-500',
+        border: 'border-blue-400',
         text: 'text-white',
         glow: 'shadow-blue-500/20'
       },
-      FailureEvent: { 
-        bg: 'bg-failure', 
-        border: 'border-failure', 
+      FailureEvent: {
+        bg: 'bg-failure',
+        border: 'border-failure',
         text: 'text-white',
         glow: 'shadow-failure/20'
       },
-      RootCause: { 
-        bg: severity === 'critical' ? 'bg-primary' : 'bg-root-cause', 
-        border: severity === 'critical' ? 'border-primary' : 'border-root-cause', 
+      RootCause: {
+        bg: severity === 'critical' ? 'bg-primary' : 'bg-root-cause',
+        border: severity === 'critical' ? 'border-primary' : 'border-root-cause',
         text: 'text-white',
         glow: severity === 'critical' ? 'shadow-primary/30' : 'shadow-root-cause/20'
       },
-      Weakness: { 
-        bg: 'bg-weakness', 
-        border: 'border-weakness', 
+      Weakness: {
+        bg: 'bg-weakness',
+        border: 'border-weakness',
         text: 'text-white',
         glow: 'shadow-weakness/20'
       },
-      LearningStrategy: { 
-        bg: 'bg-strategy', 
-        border: 'border-strategy', 
+      LearningStrategy: {
+        bg: 'bg-strategy',
+        border: 'border-strategy',
         text: 'text-white',
         glow: 'shadow-strategy/20'
       }
     };
-    
+
     return baseStyles[type] || baseStyles.Problem;
   };
 
@@ -1765,7 +1777,7 @@ const Neo4jNode: React.FC<Neo4jNodeProps> = ({ data, selected, isHighlighted }) 
   const Icon = getNodeIcon(data.type);
 
   return (
-    <motion.div 
+    <motion.div
       className={cn(
         "relative px-4 py-3 rounded-xl border-2 font-medium text-sm",
         "transition-all duration-300 cursor-pointer",
@@ -1779,12 +1791,12 @@ const Neo4jNode: React.FC<Neo4jNodeProps> = ({ data, selected, isHighlighted }) 
         data.severity === 'critical' && "root-cause-critical"
       )}
       initial={{ scale: 0.8, opacity: 0 }}
-      animate={{ 
-        scale: 1, 
+      animate={{
+        scale: 1,
         opacity: 1,
         boxShadow: selected ? `0 8px 25px ${styling.glow}` : `0 4px 15px ${styling.glow}`
       }}
-      whileHover={{ 
+      whileHover={{
         scale: 1.05,
         boxShadow: `0 12px 30px ${styling.glow}`
       }}
@@ -1795,7 +1807,7 @@ const Neo4jNode: React.FC<Neo4jNodeProps> = ({ data, selected, isHighlighted }) 
         <Icon className="w-4 h-4 mt-0.5 flex-shrink-0" />
         <div className="flex-1 min-w-0">
           <div className="font-semibold truncate">{data.label}</div>
-          
+
           {/* Metadata Display */}
           {data.metadata && (
             <div className="text-xs opacity-80 mt-1 space-y-0.5">
@@ -1809,12 +1821,12 @@ const Neo4jNode: React.FC<Neo4jNodeProps> = ({ data, selected, isHighlighted }) 
           )}
         </div>
       </div>
-      
+
       {/* Confidence Indicator */}
       {data.confidence && (
         <div className="mt-2">
           <div className="w-full bg-white/20 rounded-full h-1">
-            <motion.div 
+            <motion.div
               className="bg-white h-1 rounded-full"
               initial={{ width: 0 }}
               animate={{ width: `${data.confidence * 100}%` }}
@@ -1823,7 +1835,7 @@ const Neo4jNode: React.FC<Neo4jNodeProps> = ({ data, selected, isHighlighted }) 
           </div>
         </div>
       )}
-      
+
       {/* Critical Severity Indicator */}
       {data.severity === 'critical' && (
         <div className="absolute -top-1 -right-1 w-3 h-3 bg-white rounded-full flex items-center justify-center">
@@ -1843,8 +1855,9 @@ const knowledgeGraphNodeTypes = {
   weaknessNode: (props) => <Neo4jNode {...props} data={{ ...props.data, type: 'Weakness' }} />,
   strategyNode: (props) => <Neo4jNode {...props} data={{ ...props.data, type: 'LearningStrategy' }} />,
 };
-```
-```
+````
+
+````
 #### EvidenceCard (RAG Transparency Component)
 ```typescript
 interface EvidenceCardProps {
@@ -1864,10 +1877,10 @@ type RAGEvidence = {
   metadata?: Record<string, any>;
 };
 
-const EvidenceCard: React.FC<EvidenceCardProps> = ({ 
-  evidence, 
+const EvidenceCard: React.FC<EvidenceCardProps> = ({
+  evidence,
   className,
-  onExpand 
+  onExpand
 }) => {
   const getEvidenceIcon = (type: RAGEvidence['type']) => {
     switch (type) {
@@ -1890,7 +1903,7 @@ const EvidenceCard: React.FC<EvidenceCardProps> = ({
   };
 
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
@@ -1907,22 +1920,22 @@ const EvidenceCard: React.FC<EvidenceCardProps> = ({
         )}>
           {getEvidenceIcon(evidence.type)}
         </div>
-        
+
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-1">
             <h4 className="font-medium text-sm truncate">{evidence.title}</h4>
             <div className="flex items-center space-x-2">
-              <RAGConfidenceBadge 
+              <RAGConfidenceBadge
                 confidence={evidence.confidence}
                 retrievalScore={evidence.retrievalScore}
               />
             </div>
           </div>
-          
+
           <p className="text-caption text-muted-foreground line-clamp-2 mb-2">
             {evidence.description}
           </p>
-          
+
           {evidence.sourceContext && (
             <div className="text-micro text-muted-foreground bg-surface px-2 py-1 rounded">
               <CodeIcon className="w-3 h-3 inline mr-1" />
@@ -1930,25 +1943,25 @@ const EvidenceCard: React.FC<EvidenceCardProps> = ({
             </div>
           )}
         </div>
-        
+
         <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
       </div>
     </motion.div>
   );
 };
 
-const RAGConfidenceBadge: React.FC<{ 
-  confidence: number; 
-  retrievalScore: number; 
+const RAGConfidenceBadge: React.FC<{
+  confidence: number;
+  retrievalScore: number;
 }> = ({ confidence, retrievalScore }) => {
   const combinedScore = (confidence * 0.7) + (retrievalScore * 0.3);
-  
+
   return (
     <div className="flex items-center space-x-1">
       <span className={cn(
         "text-micro px-1.5 py-0.5 rounded font-medium",
-        combinedScore >= 0.8 
-          ? "bg-success/20 text-success" 
+        combinedScore >= 0.8
+          ? "bg-success/20 text-success"
           : combinedScore >= 0.6
           ? "bg-warning/20 text-warning"
           : "bg-error/20 text-error"
@@ -1958,9 +1971,10 @@ const RAGConfidenceBadge: React.FC<{
     </div>
   );
 };
-```
+````
 
 ### Neo4j Graph Node Component
+
 ```typescript
 interface GraphNodeProps {
   data: {
@@ -2008,10 +2022,10 @@ const GraphNodeComponent: React.FC<GraphNodeProps> = ({ data, selected }) => {
         {getIcon(data.type)}
         <span className="truncate">{data.label}</span>
       </div>
-      
+
       {data.confidence && (
         <div className="mt-1 w-full bg-white/20 rounded-full h-1">
-          <div 
+          <div
             className="bg-white h-1 rounded-full transition-all duration-300"
             style={{ width: `${data.confidence * 100}%` }}
           />
@@ -2026,6 +2040,7 @@ const customNodeTypes = {
   graphNode: GraphNodeComponent,
 };
 ```
+
 ## 📁 Repository Structure
 
 ```
@@ -2057,6 +2072,17 @@ const customNodeTypes = {
 │   ├── dashboard/
 │   ├── graph/
 │   ├── diagnosis/
+│   │   ├── ChatBubbleV2.tsx
+│   │   ├── DiagnosisMarkdown.tsx
+│   │   ├── SafeMermaidDiagram.tsx
+│   │   ├── DiagnosisStatusLine.tsx
+│   │   ├── SessionHistoryDropdown.tsx
+│   │   └── panels/
+│   │       ├── DynamicExplanationPanel.tsx
+│   │       ├── DynamicRAGEvidencePanel.tsx
+│   │       ├── PlanDiagramPanel.tsx
+│   │       ├── SubmissionReviewPanel.tsx
+│   │       └── ...
 │   ├── problems/
 │   └── settings/
 └── layout.tsx
@@ -2113,7 +2139,7 @@ Praxis Intelligence System
 │   ├── Graph Explorer - Full-Canvas Intelligence Mapping
 │   │   ├── GraphFilterDrawer
 │   │   │   ├── SystemicTopicFilter
-│   │   │   ├── RootCauseTypeFilter  
+│   │   │   ├── RootCauseTypeFilter
 │   │   │   ├── TemporalRangeFilter
 │   │   │   └── ConfidenceThresholdSlider
 │   │   ├── KnowledgeGraphCanvas (Full-Bleed)
@@ -2129,18 +2155,17 @@ Praxis Intelligence System
 │   │       ├── SystemicRelationships
 │   │       └── FailurePatternInsights
 │   │
-│   ├── AI Diagnosis - Split-Pane RAG Interface  
-│   │   ├── DiagnosisChat (60% Split)
-│   │   │   ├── IntelligenceWelcomeMessage
-│   │   │   ├── DiagnosisMessage[] (Chain-of-Thought)
-│   │   │   │   ├── ReactMarkdown (Technical Formatting)
-│   │   │   │   └── EvidenceCitations
-│   │   │   ├── RAGStreamingIndicator
-│   │   │   └── IntelligentChatInput
-│   │   └── RAGEvidencePanel (40% Split)
-│   │       └── EvidenceCard[] (Streaming Animation)
-│   │           ├── RAGConfidenceBadge
-│   │           └── SourceContextPreview
+│   ├── AI Diagnosis - Collapsible Split-Pane & Mobile Tabbed Interface
+│   │   ├── DiagnosisChat (62% Split / 100% Expanded; Full-Height on Mobile)
+│   │   │   ├── ChatBubbleV2[]
+│   │   │   │   ├── DiagnosisMarkdown (Code Blocks & Inline Text)
+│   │   │   │   └── SafeMermaidDiagram (Strict Inline Mermaid, No Canvas)
+│   │   │   ├── DiagnosisStatusLine (SSE Progress & Error Retry)
+│   │   │   └── ChatComposer
+│   │   └── DiagnosticPanel (38% Split / Toggleable on Desktop, Tabbed on Mobile)
+│   │       ├── AI Explanation Tab (DynamicExplanationPanel / PlanDiagramPanel / SubmissionReviewPanel)
+│   │       ├── RAG Evidence Tab (DynamicRAGEvidencePanel / PastFailureTimeline)
+│   │       └── SessionHistoryDropdown
 │   │
 │   ├── Problem Tracker - Data-Rich Vertical Feed
 │   │   ├── IntelligentFilters
@@ -2158,7 +2183,7 @@ Praxis Intelligence System
 │   │   ├── FailureIntelligenceTimeline
 │   │   │   └── IntelligenceTimelineItem[]
 │   │   │       ├── TechnicalStatusBadge
-│   │   │       ├── RootCauseBadge (Enhanced) 
+│   │   │       ├── RootCauseBadge (Enhanced)
 │   │   │       └── ConfidenceEvolution
 │   │   ├── SystemicRootCauseAnalysis
 │   │   └── RelatedIntelligenceProblems
@@ -2199,11 +2224,13 @@ Praxis Intelligence System
         ├── DiagnosticLoadingSpinner
         └── TechnicalSkeletonLoader[]
 ```
+
 ## Loading, Empty, and Error States
 
 ### Loading States
 
 #### Skeleton Components
+
 ```typescript
 const WeaknessSkeleton: React.FC = () => (
   <div className="space-y-2">
@@ -2237,6 +2264,7 @@ const GraphSkeleton: React.FC = () => (
 ```
 
 #### Page-Level Loading
+
 ```typescript
 const DashboardLoading: React.FC = () => (
   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
@@ -2334,10 +2362,10 @@ interface ErrorStateProps {
   showDetails?: boolean;
 }
 
-const ErrorState: React.FC<ErrorStateProps> = ({ 
-  error, 
-  onRetry, 
-  showDetails = false 
+const ErrorState: React.FC<ErrorStateProps> = ({
+  error,
+  onRetry,
+  showDetails = false
 }) => (
   <div className="text-center py-12">
     <ExclamationTriangleIcon className="w-12 h-12 mx-auto mb-4 text-error" />
@@ -2345,7 +2373,7 @@ const ErrorState: React.FC<ErrorStateProps> = ({
     <p className="text-muted-foreground mb-4">
       {error.message || "An unexpected error occurred"}
     </p>
-    
+
     <div className="flex items-center justify-center space-x-2">
       {onRetry && (
         <Button onClick={onRetry} variant="outline">
@@ -2357,7 +2385,7 @@ const ErrorState: React.FC<ErrorStateProps> = ({
         Go to Dashboard
       </Button>
     </div>
-    
+
     {showDetails && (
       <details className="mt-4 text-left max-w-md mx-auto">
         <summary className="cursor-pointer text-sm text-muted-foreground">
@@ -2375,6 +2403,7 @@ const ErrorState: React.FC<ErrorStateProps> = ({
 ## Animations and Interactions
 
 ### Page Transitions
+
 ```typescript
 // Using Framer Motion for page animations
 const PageTransition: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -2390,17 +2419,21 @@ const PageTransition: React.FC<{ children: React.ReactNode }> = ({ children }) =
 ```
 
 ### Graph Interactions
+
 ```typescript
 // React Flow interaction handlers
-const onNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
-  setSelectedNode(node.data as GraphNode);
-  
-  // Highlight connected nodes
-  const connectedEdges = edges.filter(edge => 
-    edge.source === node.id || edge.target === node.id
-  );
-  setHighlightedEdges(connectedEdges.map(edge => edge.id));
-}, [edges]);
+const onNodeClick = useCallback(
+  (event: React.MouseEvent, node: Node) => {
+    setSelectedNode(node.data as GraphNode);
+
+    // Highlight connected nodes
+    const connectedEdges = edges.filter(
+      (edge) => edge.source === node.id || edge.target === node.id,
+    );
+    setHighlightedEdges(connectedEdges.map((edge) => edge.id));
+  },
+  [edges],
+);
 
 const onNodeMouseEnter = useCallback((event: React.MouseEvent, node: Node) => {
   // Show tooltip with node details
@@ -2409,13 +2442,14 @@ const onNodeMouseEnter = useCallback((event: React.MouseEvent, node: Node) => {
 ```
 
 ### Smooth Scrolling and Focus Management
+
 ```typescript
 // Auto-scroll to new chat messages
 useEffect(() => {
   if (messagesEndRef.current) {
-    messagesEndRef.current.scrollIntoView({ 
-      behavior: 'smooth',
-      block: 'end'
+    messagesEndRef.current.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
     });
   }
 }, [messages]);
@@ -2423,11 +2457,13 @@ useEffect(() => {
 // Focus management for accessibility
 const trapFocus = (element: HTMLElement) => {
   const focusableElements = element.querySelectorAll(
-    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
   );
   const firstElement = focusableElements[0] as HTMLElement;
-  const lastElement = focusableElements[focusableElements.length - 1] as HTMLElement;
-  
+  const lastElement = focusableElements[
+    focusableElements.length - 1
+  ] as HTMLElement;
+
   firstElement?.focus();
 };
 ```
@@ -2439,6 +2475,7 @@ This comprehensive UI specification provides the complete frontend architecture 
 ### Intelligent Loading States
 
 #### Diagnostic Loading Components
+
 ```typescript
 const SystemicWeaknessSkeleton: React.FC = () => (
   <div className="space-y-3 animate-pulse">
@@ -2457,7 +2494,7 @@ const SystemicWeaknessSkeleton: React.FC = () => (
 );
 
 const RAGEvidenceStreamingSkeleton: React.FC = () => (
-  <motion.div 
+  <motion.div
     className="space-y-3"
     initial={{ opacity: 0 }}
     animate={{ opacity: 1 }}
@@ -2511,11 +2548,12 @@ const KnowledgeGraphLoadingState: React.FC = () => (
 ```css
 /* Root Cause Critical Pulse - Brand Coral Attention */
 @keyframes root-cause-pulse {
-  0%, 100% { 
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(255, 95, 82, 0.4);
     transform: scale(1);
   }
-  50% { 
+  50% {
     box-shadow: 0 0 0 12px rgba(255, 95, 82, 0.1);
     transform: scale(1.02);
   }
@@ -2535,7 +2573,9 @@ const KnowledgeGraphLoadingState: React.FC = () => (
 .diff-reveal-enter-active {
   max-height: 400px;
   opacity: 1;
-  transition: max-height 0.3s ease-out, opacity 0.2s ease-out 0.1s;
+  transition:
+    max-height 0.3s ease-out,
+    opacity 0.2s ease-out 0.1s;
 }
 
 /* RAG Evidence Streaming - Staggered Entrance */
@@ -2547,7 +2587,9 @@ const KnowledgeGraphLoadingState: React.FC = () => (
 .evidence-stream-enter-active {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+  transition:
+    opacity 0.3s ease-out,
+    transform 0.3s ease-out;
 }
 
 /* Spring-based Drawer Animations */
@@ -2574,21 +2616,57 @@ const KnowledgeGraphLoadingState: React.FC = () => (
 ## 🔧 Implementation Guidelines
 
 ### Performance Optimization
+
 - **Code Splitting**: Dynamic imports for heavy components (ReactFlow, SyntaxHighlighter)
 - **Virtualization**: Use react-window for large data tables and lists
 - **Memoization**: React.memo for expensive re-renders of intelligence components
 - **Lazy Loading**: Progressive loading of graph nodes and evidence cards
 
 ### Accessibility Standards
+
 - **WCAG 2.1 AA**: Full compliance with focus management and screen readers
 - **Keyboard Navigation**: Tab order optimization for complex graph interfaces
 - **Color Contrast**: 4.5:1 ratio maintained in dark theme
 - **Motion Reduction**: Respect prefers-reduced-motion for animations
 
 ### Technical Excellence
+
 - **TypeScript**: Strict mode with comprehensive type definitions
 - **Testing**: Component testing with React Testing Library
 - **Documentation**: Storybook for component library
 - **Performance**: Core Web Vitals monitoring and optimization
 
 This enhanced Praxis UI specification represents a sophisticated diagnostic intelligence system that transforms complex failure analysis into intuitive, actionable insights through advanced data visualization, intelligent interactions, and systematic design principles.
+
+---
+
+## Implementation Synchronization: Diagnosis Decision Engine UI & Conditional Evidence Rendering
+
+Updated in [`DynamicExplanationPanel.tsx`](../src/components/diagnosis/panels/DynamicExplanationPanel.tsx), [`DynamicRAGEvidencePanel.tsx`](../src/components/diagnosis/panels/DynamicRAGEvidencePanel.tsx), and [`ChatBubbleV2.tsx`](../src/components/diagnosis/ChatBubbleV2.tsx) (legacy React Flow / Neo4j labels above refer to the PostgreSQL-backed Failure Intelligence Graph):
+
+1. **Conditional Panel Rendering**:
+   - **Personal Historical Evidence** renders in `DynamicRAGEvidencePanel` and summary cards only when `diagnosis.historicalEvidence.length > 0` and personal history was requested/used.
+   - **External Practice Knowledge & Recommendations** render only when actually used for recommendation or external-research intents and are explicitly badged **`Recommended`** (never conflated with attempted problems).
+   - **External Web Research** renders only when `isVerified` and `webEvidence.length > 0`; navigation, directory, and unverified links are omitted.
+   - Empty or unnecessary evidence blocks are hidden completely instead of showing placeholder boxes.
+2. **Grounded Section Separation (`responseSections`)**:
+   - **Verified Personal Facts**, **Diagnostic Hypotheses** (explicitly distinguished from confirmed mistakes), **Technical Explanation**, and **Limitations / Gate Notices** render as distinct visual blocks in `DynamicExplanationPanel`.
+3. **Non-Misleading Metric Labels**:
+   - Vector/lexical similarity scores are labeled **`Retrieval Match: XX%`** rather than answer confidence, and header chips show **`XX% Grounding`** (omitted on deterministic gate responses such as `no_history`, `insufficient_evidence`, and `clarify`).
+4. **Strict Inline Mermaid (No Interactive Canvas)**:
+   - `DynamicGraphPanel.tsx` has been removed from Diagnosis Chat; `DiagnosisMarkdown` and `SafeMermaidDiagram` render context-aware, deterministic Mermaid diagrams generated by `mermaid-planner.ts` directly inside `diagnosis.explanation` (`onSwitchToEvidence` supported seamlessly in `DynamicExplanationPanelProps`). Diagrams explicitly distinguish `Verified History` / `Verified Submissions`, `Diagnostic Hypotheses` / `Graph Signal`, and `Recommended External - Not Attempted` nodes.
+
+
+---
+
+## Memory-Enabled Diagnosis, No-History State & Settings UI Updates
+
+1. **AI Diagnosis Page (`src/app/diagnosis/page.tsx`)**:
+   - Preserves the `#131313` / `#191919` / `#ff5f52` split-pane layout.
+   - Adds a **Memory** header status/toggle button opening the `MemoryManagementPanel` modal (opt-in consent, type toggles, inspect, correct, delete single / delete all, BKT mastery).
+   - Displays a dedicated **Coding Practice History Required** empty-state card on `NO_HISTORY` with a **Go to Practice Problems →** link (`/problems`) and **Recheck History** button instead of generating an AI response.
+2. **Explanation & RAG Evidence Panels (`DynamicExplanationPanel.tsx`, `DynamicRAGEvidencePanel.tsx`)**:
+   - Adds an **Estimated Concept Mastery (BKT)** chip strip showing `pKnown ± uncertainty`.
+   - Separates **Past Learning Memory Context** (`Context Only · Not Bug Proof`) from authoritative submission and failure-graph evidence.
+3. **Settings Page (`src/app/settings/page.tsx`)**:
+   - Adds the **Learning Memory & Privacy** tab mounting `MemoryManagementPanel`.

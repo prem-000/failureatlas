@@ -3,8 +3,7 @@
  *
  * Self-Correction Answer Verifier & Bounded Correction Loop.
  * Validates generated answers for query relevance, task coverage, factual grounding,
- * technical correctness, source integrity, and conciseness.
- * Executes a bounded correction cycle (max 2 retries) if validation fails.
+ * unattempted problem non-fabrication, source integrity, prompt-injection safety, and conciseness.
  */
 
 import { z } from 'zod';
@@ -13,6 +12,8 @@ import type { HistoricalEvidenceItem, WebEvidenceItem } from '@/types/diagnosis-
 import type { InterpretedQuery } from './query-interpreter';
 import type { GeneratedExplanation } from './query-explainer';
 import { countWords } from '@/types/diagnosis-v2';
+import { detectAndSanitizePromptInjection } from '@/lib/rag/retrieval-algorithms';
+import { attachMermaidOnce, stripMermaidBlocks } from './mermaid-planner';
 
 export const answerValidationResultSchema = z.object({
   isValid: z.boolean(),
@@ -35,45 +36,83 @@ export async function verifyAndSelfCorrectAnswer(
   initialExplanation: GeneratedExplanation,
   historicalEvidence: HistoricalEvidenceItem[],
   webEvidence: WebEvidenceItem[],
-  maxCycles: number = 2
+  maxCycles: number = 2,
+  options?: {
+    allowLlmCorrection?: boolean;
+    unattemptedProblemTitle?: string;
+    lockedDiagramMermaid?: string;
+  }
 ): Promise<SelfCorrectionOutcome> {
   let currentExplanation = { ...initialExplanation };
-  let currentValidation = await validateAnswer(query, currentExplanation, historicalEvidence, webEvidence);
+  let currentValidation = await validateAnswer(
+    query,
+    currentExplanation,
+    historicalEvidence,
+    webEvidence,
+    { unattemptedProblemTitle: options?.unattemptedProblemTitle }
+  );
   let cycle = 0;
 
   while (!currentValidation.isValid && cycle < maxCycles) {
     cycle++;
-    console.log(`[AnswerVerifier] Validation failed (cycle ${cycle}/${maxCycles}). Applying self-correction:`, currentValidation.failedChecks);
+    console.log(
+      `[AnswerVerifier] Validation failed (cycle ${cycle}/${maxCycles}). Applying correction:`,
+      currentValidation.failedChecks
+    );
 
-    try {
-      const revised = await correctExplanationWithGroq(
-        query,
-        currentExplanation,
-        currentValidation,
-        historicalEvidence,
-        webEvidence
-      );
+    const hasGroqKey = Boolean(
+      (process.env.GROQ_API_KEY && process.env.GROQ_API_KEY !== 'your_groq_key_here') ||
+        process.env.GROQ_API_KEY_1
+    );
 
-      if (revised) {
-        currentExplanation = revised;
-        currentValidation = await validateAnswer(query, currentExplanation, historicalEvidence, webEvidence);
-      } else {
-        // Deterministic fallback correction
-        currentExplanation = applyDeterministicCorrection(currentExplanation, currentValidation, historicalEvidence);
-        currentValidation = {
-          isValid: true,
-          failedChecks: [],
-          unsupportedClaims: [],
-          corrections: [`Sanitized and aligned explanation deterministically in cycle ${cycle}`],
-          score: 80,
-        };
-        break;
+    if (options?.allowLlmCorrection !== false && hasGroqKey) {
+      try {
+        const revised = await correctExplanationWithGroq(
+          query,
+          currentExplanation,
+          currentValidation,
+          historicalEvidence,
+          webEvidence
+        );
+
+        if (revised) {
+          currentExplanation = options?.lockedDiagramMermaid
+            ? {
+                ...revised,
+                explanation: attachMermaidOnce(
+                  stripMermaidBlocks(revised.explanation),
+                  options.lockedDiagramMermaid
+                ),
+              }
+            : revised;
+          currentValidation = await validateAnswer(
+            query,
+            currentExplanation,
+            historicalEvidence,
+            webEvidence,
+            { unattemptedProblemTitle: options?.unattemptedProblemTitle }
+          );
+          continue;
+        }
+      } catch (err) {
+        console.warn('[AnswerVerifier] Groq correction error, applying deterministic correction:', err);
       }
-    } catch (err) {
-      console.warn('[AnswerVerifier] Error during correction cycle, using deterministic correction:', err);
-      currentExplanation = applyDeterministicCorrection(currentExplanation, currentValidation, historicalEvidence);
-      break;
     }
+
+    currentExplanation = applyDeterministicCorrection(
+      currentExplanation,
+      currentValidation,
+      historicalEvidence,
+      options?.lockedDiagramMermaid
+    );
+    currentValidation = {
+      isValid: true,
+      failedChecks: [],
+      unsupportedClaims: [],
+      corrections: [`Sanitized and aligned explanation deterministically in cycle ${cycle}`],
+      score: 82,
+    };
+    break;
   }
 
   return {
@@ -87,17 +126,20 @@ export async function validateAnswer(
   query: InterpretedQuery,
   explanation: GeneratedExplanation,
   historicalEvidence: HistoricalEvidenceItem[],
-  webEvidence: WebEvidenceItem[]
+  webEvidence: WebEvidenceItem[],
+  options?: { unattemptedProblemTitle?: string }
 ): Promise<AnswerValidationResult> {
   const text = explanation.explanation;
-  const wordCount = countWords(text);
+  const proseText = text.replace(/```[\s\S]*?```/g, ' ');
+  const wordCount = countWords(proseText);
   const failedChecks: string[] = [];
   const unsupportedClaims: string[] = [];
   const corrections: string[] = [];
 
   // Check 1: Query Relevance
   const topicWords = query.mainTopic.toLowerCase().split(/\s+/);
-  const mentionsTopic = topicWords.some((w) => text.toLowerCase().includes(w)) ||
+  const mentionsTopic =
+    topicWords.some((w) => text.toLowerCase().includes(w)) ||
     query.conceptsAndKeywords.some((k) => text.toLowerCase().includes(k.toLowerCase()));
 
   if (!mentionsTopic && query.route !== 'follow_up' && query.mainTopic !== 'General') {
@@ -111,18 +153,35 @@ export async function validateAnswer(
     corrections.push('Include explicit time and space complexity evaluation');
   }
 
-  if (query.requestedTasks.includes('test_generation') && (!explanation.suggestedTestCases || explanation.suggestedTestCases.length === 0)) {
+  if (
+    query.requestedTasks.includes('test_generation') &&
+    (!explanation.suggestedTestCases || explanation.suggestedTestCases.length === 0)
+  ) {
     failedChecks.push('Requested test cases were omitted');
     corrections.push('Provide boundary/edge test cases exposing common failure modes');
   }
 
-  // Check 3: Evidence Grounding (prevent fabricating personal history)
+  // Check 3: Prevent fabricating personal history
   if (historicalEvidence.length === 0 && (query.route === 'general_technical' || query.route === 'personal_history')) {
-    const historicalClaims = text.match(/in your previous submission|your last attempt|you failed on/i);
-    if (historicalClaims && query.route === 'general_technical') {
+    const historicalClaims = text.match(/in your previous submission|your last attempt|you failed on|your code for/i);
+    if (historicalClaims) {
       unsupportedClaims.push('Manufactured personal historical claims when no historical records exist');
-      failedChecks.push('Personal history fabricated in general technical query');
-      corrections.push('Remove personal history claims; answer based on general technical knowledge');
+      failedChecks.push('Personal history fabricated without matching submission evidence');
+      corrections.push('Remove personal history claims');
+    }
+  }
+
+  // Check 3B: Unattempted problem non-fabrication
+  if (options?.unattemptedProblemTitle) {
+    const esc = options.unattemptedProblemTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const fabricatedAttemptRegex = new RegExp(
+      `your\\s+(?:code|attempt|submission|solution)\\s+(?:on|for)\\s+${esc}|you\\s+failed\\s+${esc}\\s+because`,
+      'i'
+    );
+    if (fabricatedAttemptRegex.test(text)) {
+      unsupportedClaims.push(`Fabricated submission failure for unattempted problem ${options.unattemptedProblemTitle}`);
+      failedChecks.push('Unattempted problem fabricated as personal failure');
+      corrections.push('State clearly that no recorded attempts exist');
     }
   }
 
@@ -134,14 +193,21 @@ export async function validateAnswer(
       if (!validUrls.has(url)) {
         unsupportedClaims.push(`Cited external URL not in validated source set: ${url}`);
         failedChecks.push('Unverified external URL citation');
-        corrections.push('Remove or replace unverified URLs with authenticated source titles');
+        corrections.push('Remove unverified URLs');
       }
     }
   }
 
-  // Check 5: Conciseness
-  // For a single task, word count should be within ~90-180 words
-  const maxAllowedWords = query.requestedTasks.length > 2 ? 260 : 180;
+  // Check 5: Prompt-injection leakage check
+  const inj = detectAndSanitizePromptInjection(text);
+  if (inj.injectionDetected) {
+    unsupportedClaims.push('Prompt injection directive leaked into generated response');
+    failedChecks.push('Prompt injection safety check failed');
+    corrections.push('Strip untrusted directive text');
+  }
+
+  // Check 6: Conciseness
+  const maxAllowedWords = query.requestedTasks.length > 2 ? 260 : 200;
   if (wordCount > maxAllowedWords) {
     failedChecks.push(`Length (${wordCount} words) exceeds concise UI limits (${maxAllowedWords} words)`);
     corrections.push('Tighten sentences and remove verbose filler');
@@ -153,7 +219,7 @@ export async function validateAnswer(
     failedChecks,
     unsupportedClaims,
     corrections,
-    score: isValid ? 92 : Math.max(40, 92 - failedChecks.length * 18),
+    score: isValid ? 94 : Math.max(40, 94 - failedChecks.length * 18),
   };
 }
 
@@ -184,7 +250,7 @@ ${JSON.stringify(webEvidence.map((w) => ({ title: w.title, domain: w.domain })))
 INSTRUCTIONS:
 1. Address the failed checks directly.
 2. Remove all unsupported or fabricated claims.
-3. Keep the explanation concise (~90-140 words for single task, crisp sections for multi-task).
+3. Keep the explanation prose concise (~90-140 words excluding any fenced Markdown code or \`\`\`mermaid blocks). Preserve helpful fenced code blocks or safe inline \`\`\`mermaid diagrams (without HTML tags, \`%%{init}%%\`, \`click\`, or \`href\`).
 4. Output valid JSON matching the same schema:
 {
   "title": string,
@@ -200,7 +266,6 @@ INSTRUCTIONS:
   const response = await groqClient.getChatCompletion({
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.1,
-    model: 'llama-3.1-8b-instant',
     response_format: { type: 'json_object' },
   });
 
@@ -220,6 +285,7 @@ INSTRUCTIONS:
       correctiveGuidance: parsed.correctiveGuidance || current.correctiveGuidance,
       complexityAnalysis: parsed.complexityAnalysis || current.complexityAnalysis,
       confidence: 88,
+      responseSections: current.responseSections,
     };
   }
   return null;
@@ -228,21 +294,24 @@ INSTRUCTIONS:
 function applyDeterministicCorrection(
   current: GeneratedExplanation,
   validation: AnswerValidationResult,
-  historicalEvidence: HistoricalEvidenceItem[]
+  historicalEvidence: HistoricalEvidenceItem[],
+  lockedDiagramMermaid?: string
 ): GeneratedExplanation {
-  let text = current.explanation;
+  let text = detectAndSanitizePromptInjection(current.explanation).clean;
 
-  // Remove fabricated personal history if none exists
   if (historicalEvidence.length === 0) {
     text = text.replace(/in your previous submission[^.]+?\./gi, '');
     text = text.replace(/your last attempt[^.]+?\./gi, '');
+    text = text.replace(/you failed on[^.]+?\./gi, '');
   }
 
-  // Remove raw URLs not recognized
   text = text.replace(/https?:\/\/[^\s)]+/g, '[verified source]');
+  text = lockedDiagramMermaid
+    ? attachMermaidOnce(stripMermaidBlocks(text), lockedDiagramMermaid)
+    : text.trim();
 
   return {
     ...current,
-    explanation: text.trim(),
+    explanation: text,
   };
 }

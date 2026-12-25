@@ -831,3 +831,19 @@ export async function inferRootCause(
 ```
 
 Thank you for contributing to Praxis! Following these guidelines helps maintain code quality and enables effective collaboration across the development team.
+
+
+---
+
+## Memory, History Gate & BKT Testing Standards
+
+When modifying memory, retrieval, diagnosis gating, or learning intelligence:
+1. Run unit and live Neon DB tests:
+   - `npx tsx tests/memory/memory-foundation.test.ts`
+   - `npx tsx tests/rag/hybrid-rag-upgrade.test.ts`
+   - `npx tsx tests/intelligence/bkt-and-recommendations.test.ts`
+   - `npx tsx tests/integration/history-gate-and-memory-e2e.test.ts`
+2. Verify any schema changes with reversible `migration.sql` + `down.sql` via `npx tsx scripts/verify-memory-migrations.ts`.
+3. Never commit secrets or send untrusted `userId` values from request bodies/params into memory queries; always use `resolveAuthenticatedStudentId(request)`.
+4. Ensure new/modified files pass `npx tsc --noEmit` and `npx eslint <files>`.
+5. Assert zero LLM/embedding/memory/RAG calls whenever a student fails the mandatory `NO_HISTORY` gate.

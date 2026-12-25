@@ -1,0 +1,9 @@
+flowchart TD
+    SA["Authenticated Student A\nJWT / API Key"] --> API["Memory & Diagnosis APIs"]
+    SB["Authenticated Student B\nJWT / API Key"] --> API
+    API --> RESOLVE["Derive userId strictly from\nverified session credential"]
+    RESOLVE --> DB["Parameterized Prisma / pgvector SQL\nWHERE userId = $authUserId AND isDeleted = false"]
+    DB --> PA["Student A Rows Only\n(student_memories, memory_evidence,\nconcept_mastery, memory_update_jobs)"]
+    DB --> PB["Student B Rows Only\n(Zero Cross-Student Read/Write/Delete)"]
+    PA -.->|Blocked: 404 Not Found| SB
+    PB -.->|Blocked: 404 Not Found| SA

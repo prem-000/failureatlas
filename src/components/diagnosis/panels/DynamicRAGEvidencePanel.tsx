@@ -130,7 +130,7 @@ export const DynamicRAGEvidencePanel: React.FC<DynamicRAGEvidencePanelProps> = (
             <Info className="w-6 h-6 text-[#71717a]" />
             <span className="text-sm font-semibold text-[#f4f4f5]">No history available</span>
             <p className="text-xs text-[#a1a1aa] max-w-sm leading-relaxed">
-              You haven't submitted any problems yet. Submissions captured via the extension or editor will appear here as diagnostic evidence.
+              You haven&apos;t submitted any problems yet. Submissions captured via the extension or editor will appear here as diagnostic evidence.
             </p>
           </div>
         )}
@@ -298,6 +298,42 @@ export const DynamicRAGEvidencePanel: React.FC<DynamicRAGEvidencePanelProps> = (
                   {web.extractedFact || web.snippet}
                 </p>
               </a>
+            ))}
+          </div>
+        </div>
+      )}
+      {/* ── Section 4: Past Learning Memory Context (Non-Evidentiary) ─────────── */}
+      {diagnosis.memoryContext && diagnosis.memoryContext.length > 0 && (
+        <div className="flex flex-col gap-3 pt-2">
+          <div className="flex items-center justify-between pb-2 border-b border-[#222226]">
+            <div className="flex items-center gap-2">
+              <Info className="w-4 h-4 text-[#a855f7]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#f4f4f5]">
+                Past Learning Memory Context
+              </h3>
+            </div>
+            <span className="text-[10px] font-mono text-[#a855f7] bg-[#a855f7]/10 px-2 py-0.5 rounded border border-[#a855f7]/30">
+              Context Only · Not Bug Proof
+            </span>
+          </div>
+          <div className="flex flex-col gap-2">
+            {diagnosis.memoryContext.map((mem) => (
+              <div
+                key={mem.id}
+                className="bg-[#18181b] border border-[#27272a] rounded-xl p-3 flex flex-col gap-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase text-[#c084fc]">
+                    {mem.provenanceLabel}
+                  </span>
+                  <span className="text-[10px] font-mono text-[#71717a]">
+                    score={mem.finalScore.toFixed(2)} · conf={Math.round(mem.confidence * 100)}%
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#d4d4d8] leading-relaxed m-0">
+                  {mem.content}
+                </p>
+              </div>
             ))}
           </div>
         </div>

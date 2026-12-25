@@ -1,0 +1,181 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 3vw, 24px);
+  padding: clamp(10px, 2vw, 18px) clamp(16px, 4vw, 32px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(25, 25, 25, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  overflow-x: clip;
+}
+
+.textBlock {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.5vw, 6px);
+}
+
+.title {
+  margin: 0;
+  /* !important overrides global mobile h1 rule in globals.css without altering other pages */
+  font-size: clamp(1.375rem, 1.5vw + 1.075rem, 2rem) !important;
+  font-weight: 700;
+  line-height: 1.15 !important;
+  letter-spacing: -0.025em;
+  color: var(--color-foreground, #f8fafc);
+  overflow-wrap: break-word;
+}
+
+.subtitle {
+  margin: 0;
+  /* !important overrides global p font-size rules in globals.css without altering other pages */
+  font-size: clamp(0.8125rem, 0.25vw + 0.76rem, 0.9375rem) !important;
+  font-weight: 400;
+  line-height: 1.4 !important;
+  color: var(--color-muted-foreground, #a1a1aa);
+  overflow-wrap: break-word;
+}
+
+.illustrationWrap {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* 320–479px: compact horizontal layout, SVG 65–85px */
+.notebookSvg {
+  display: block;
+  width: clamp(65px, 22vw, 85px);
+  height: auto;
+  aspect-ratio: 160 / 110;
+  max-width: 100%;
+}
+
+/* 480–767px: horizontal layout, SVG 85–110px */
+@media (min-width: 480px) {
+  .notebookSvg {
+    width: clamp(85px, 16vw, 110px);
+  }
+}
+
+/* 768–1023px: horizontal layout, SVG 110–130px */
+@media (min-width: 768px) {
+  .notebookSvg {
+    width: clamp(110px, 13vw, 130px);
+  }
+}
+
+/* 1024px+: full desktop layout, SVG 130–160px */
+@media (min-width: 1024px) {
+  .notebookSvg {
+    width: clamp(130px, 10vw, 152px);
+  }
+}
+
+/* Stack only when effective viewport width is too narrow (e.g. extreme zoom) */
+@media (max-width: 260px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .illustrationWrap {
+    justify-content: flex-start;
+  }
+
+  .notebookSvg {
+    width: 65px;
+  }
+}
+
+/* Checkmark stroke draw animation (4s seamless cycle) */
+.checkmarkStroke {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  opacity: 0;
+  animation: dashboardCheckDraw 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Subtle expanding ripple ring around checkmark (4s seamless cycle) */
+.rippleRing {
+  transform: scale(1);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: dashboardCheckRipple 4s ease-out infinite;
+}
+
+/* Pause animations cleanly when browser tab is hidden (zero React re-renders) */
+.header[data-tab-hidden='true'] .checkmarkStroke,
+.header[data-tab-hidden='true'] .rippleRing {
+  animation-play-state: paused;
+}
+
+@keyframes dashboardCheckDraw {
+  0%,
+  8% {
+    stroke-dashoffset: 20;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  34%,
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  92%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes dashboardCheckRipple {
+  0%,
+  28% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  34% {
+    transform: scale(1.04);
+    opacity: 0.5;
+  }
+  66% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkmarkStroke {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .rippleRing {
+    animation: none;
+    opacity: 0;
+    will-change: auto;
+  }
+}

@@ -28,9 +28,22 @@ flowchart TB
         AC["API Client"]
     end
 
-    API["PRAXIS API\n/api/submissions"]
-    PG["POSTGRESQL\nunified submissions table"]
-    INTEL["EXISTING INTELLIGENCE\nMyers Diff + Bayesian + Neo4j + RAG + Diagnosis"]
+    subgraph Gate["SECURITY & HISTORY GATE"]
+        AUTH["Authenticated Session\nJWT / API Key / Cookie"]
+        HG["checkStudentHistoryEligibility\n(SubmissionEvent w/ usable evidence)"]
+    end
+
+    subgraph Intelligence["HYBRID RAG, MEMORY & BKT LAYER"]
+        GRAPH["PostgreSQL Failure Graph\n(Myers + Bayesian + PageRank)"]
+        SEM["Semantic & External RAG\n(pgvector + BM25)"]
+        MEM["NativeNeonMemoryAdapter\n(opt-in, untrusted context)"]
+        BKT["Bayesian Knowledge Tracing\n+ SM-2 Spaced Repetition"]
+        FUSE["Query Rewriter + RRF Fusion\n+ Context Compression"]
+        LLM["Groq Synthesis\n(qwen/qwen3.8-27b)"]
+    end
+
+    API["PRAXIS API\n/api/submissions, /api/diagnosis/generate,\n/api/memory/*, /api/intelligence/mastery"]
+    PG[("NEON POSTGRESQL + pgvector\n(No Neo4j, No Redis Hosting Required)")]
 
     LCA --> ED & NET & DOM & RES & SUB & PROB
     HRA --> ED & NET & DOM & RES & SUB & PROB
@@ -54,4 +67,10 @@ flowchart TB
 
     AC --> API
     API --> PG
-    PG --> INTEL
+    API --> AUTH
+    AUTH --> HG
+    HG -->|NO_HISTORY| NH["Deterministic NO_HISTORY Notice"]
+    HG -->|DB Error| ERR["HTTP 503 Retryable Error"]
+    HG -->|Eligible| GRAPH & SEM & MEM & BKT
+    GRAPH & SEM & MEM & BKT --> FUSE
+    FUSE --> LLM

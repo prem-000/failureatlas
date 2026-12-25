@@ -226,7 +226,7 @@ Longest Substring Without Repeating Characters,Medium,Sliding Window;String,Amaz
 
   // ── TEST 11: End-to-End generateDiagnosisV2 Integration ─────────────────────
   console.log('Test 11: End-to-End Generator-v2 Adaptive DSA Diagnosis...');
-  const testUser = await prisma.user.findFirst();
+  const testUser = await prisma.user.findFirst({ where: { submissions: { some: {} } } });
   const userId = testUser ? testUser.id : 'demo_user_test';
 
   const diagnosisResult = await generateDiagnosisV2({

@@ -1,0 +1,20 @@
+flowchart LR
+    CANDS["Retrieved Evidence Candidates"] --> P1{"Personal History Gate\nDecision Permits Personal?"}
+
+    P1 -- "No" --> REJP["Reject Personal Candidates"]
+    P1 -- "Yes" --> P2["Check Ownership (ownerUserId == authenticatedUserId)\nVerify SubmissionEvent Provenance\nProblem Slug Alignment Guard\nPrompt Injection Sanitization\nDeduplicate Submission IDs"]
+
+    CANDS --> E1{"External Dataset Gate\nDecision Permits External?"}
+    E1 -- "No" --> REJE["Reject External Candidates"]
+    E1 -- "Yes" --> E2["Validate Safe Public URL (Block SSRF)\nScan Snippet and FullContent for Prompt Injection\nExclude Already-Accepted Problem Slugs\nVerify Company Filter Metadata\nRequire Concept / Weakness Topic Support\nDeduplicate & Apply MMR (lambda = 0.72)"]
+
+    CANDS --> W1{"Web Research Gate\nDecision Permits Web?"}
+    W1 -- "No" --> REJW["Reject Web Candidates"]
+    W1 -- "Yes" --> W2["Playwright + HTTP HTML Extraction\nStrip Nav, Header, Footer, Aside, Ads, Courses\nBlock Navigation / Directory / Root URLs\nScan for Prompt Injection\nCompute Query Support Score (Entailment)"]
+
+    P2 --> SUFF{"Evidence Sufficiency Check\nStrict Priority Order:\n1. Verified Submissions\n2. Exact Failure Evidence\n3. Failure Intelligence Graph\n4. External Datasets\n5. External Web Research"}
+    E2 --> SUFF
+    W2 --> SUFF
+
+    SUFF -- "Sufficient" --> OUT["Validated Evidence Bundle\nPassed to Grounded Synthesizer\nand Conditional Frontend Panels"]
+    SUFF -- "Insufficient" --> LIMIT["Set isSufficient = false & Uncertainty Notice\nPrompt Explicit Limitation (No Fabrication)"]

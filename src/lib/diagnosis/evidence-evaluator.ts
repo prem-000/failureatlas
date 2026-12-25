@@ -1,9 +1,10 @@
 /**
  * src/lib/diagnosis/evidence-evaluator.ts
  *
- * Groq-based Internal Evidence Evaluation Pipeline.
- * Evaluates candidate historical evidence for relevance and sufficiency.
- * Pairs LLM judgment with deterministic threshold checks and calibration.
+ * Internal Evidence Evaluation Pipeline.
+ * Evaluates candidate historical evidence deterministically first;
+ * only invokes Groq LLM evaluation when candidate ambiguity warrants it.
+ * Never sets needsWebSearch=true to fabricate personal history or for standard internal concepts.
  */
 
 import { z } from 'zod';
@@ -25,22 +26,23 @@ export type EvidenceEvaluation = z.infer<typeof evidenceEvaluationSchema>;
 
 export async function evaluateEvidenceWithGroq(
   query: InterpretedQuery,
-  candidates: HistoricalEvidenceItem[]
+  candidates: HistoricalEvidenceItem[],
+  options?: { allowLlm?: boolean }
 ): Promise<EvidenceEvaluation> {
-  // If the query is general technical and doesn't require personal history
+  // General technical queries that don't require personal history
   if (query.route === 'general_technical' && !query.requiresPersonalHistory) {
     return {
       isRelevant: false,
-      isSufficient: false,
-      confidence: 85,
-      missingInformation: ['Technical concepts and algorithm reference required from knowledge base or web search'],
+      isSufficient: true,
+      confidence: 88,
+      missingInformation: [],
       relevantEvidenceIds: [],
-      reason: 'User asked a general technical concept question which does not depend on personal history.',
-      needsWebSearch: true,
+      reason: 'General technical concept question answered without personal history.',
+      needsWebSearch: Boolean(query.requiresExternalSearch),
     };
   }
 
-  // If personal history was requested but 0 candidates were found
+  // Personal history was requested, 0 candidates found -> never manufacture personal history from web
   if (candidates.length === 0) {
     return {
       isRelevant: false,
@@ -49,24 +51,31 @@ export async function evaluateEvidenceWithGroq(
       missingInformation: ['No matching personal submission history found for this topic/constraint'],
       relevantEvidenceIds: [],
       reason: 'No candidate historical submissions matched the query constraints.',
-      // NEVER search web to manufacture personal history!
-      needsWebSearch: query.route === 'combined' || query.requestedTasks.includes('concept_explanation'),
+      needsWebSearch: Boolean(query.requiresExternalSearch && query.route === 'combined'),
     };
   }
 
-  // 1. Try Groq structured evaluation
+  // 1. Deterministic evaluation first to eliminate redundant LLM calls on clear evidence
+  const deterministic = evaluateDeterministically(query, candidates);
+  if (deterministic.isRelevant && deterministic.isSufficient) {
+    return deterministic;
+  }
+
+  if (options?.allowLlm === false) {
+    return deterministic;
+  }
+
+  // 2. Selective Groq evaluation only when candidate set is borderline
   try {
     const groqEval = await callGroqEvidenceEvaluation(query, candidates);
     if (groqEval) {
-      // Deterministic calibration: clamp and sanity check
       return calibrateEvaluation(query, candidates, groqEval);
     }
   } catch (err) {
-    console.warn('[EvidenceEvaluator] Groq evaluation failed, using calibrated deterministic rules:', err);
+    console.warn('[EvidenceEvaluator] Groq evaluation failed, using deterministic rules:', err);
   }
 
-  // 2. Deterministic evaluation fallback
-  return evaluateDeterministically(query, candidates);
+  return deterministic;
 }
 
 async function callGroqEvidenceEvaluation(
@@ -102,7 +111,7 @@ RULES:
 3. "confidence": Number between 0 and 100.
 4. "relevantEvidenceIds": IDs of candidate items that are genuinely useful.
 5. "missingInformation": Specific gaps that cannot be answered from these records.
-6. "needsWebSearch": Set to true if technical concepts, algorithm details, or official documentation are needed and cannot be established from personal history alone. NEVER use web search to manufacture personal history!
+6. "needsWebSearch": true ONLY if external technical documentation is explicitly required. NEVER use web search to manufacture personal history!
 
 Output strictly valid JSON matching:
 {
@@ -118,7 +127,6 @@ Output strictly valid JSON matching:
   const response = await groqClient.getChatCompletion({
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.1,
-    model: 'llama-3.1-8b-instant',
     response_format: { type: 'json_object' },
   });
 
@@ -137,23 +145,16 @@ function calibrateEvaluation(
   candidates: HistoricalEvidenceItem[],
   groqEval: EvidenceEvaluation
 ): EvidenceEvaluation {
-  // Deterministic checks:
-  // If candidates have high relevance scores (>= 75), ensure at least those IDs are marked relevant
-  const highScoringIds = candidates.filter((c) => c.relevanceScore >= 70).map((c) => c.id);
+  const highScoringIds = candidates.filter((c) => c.relevanceScore >= 65).map((c) => c.id);
   const relevantIds = Array.from(new Set([...groqEval.relevantEvidenceIds, ...highScoringIds]));
 
-  // Strict constraint: Never search web to manufacture personal history
   let needsWebSearch = groqEval.needsWebSearch;
-  if (query.route === 'personal_history') {
-    needsWebSearch = false; // Personal history can only come from user data
-  } else if (query.route === 'general_technical' || query.route === 'combined') {
-    // If the query asks for technical explanation, web search can supplement
-    if (query.requiresExternalSearch || !groqEval.isSufficient) {
-      needsWebSearch = true;
-    }
+  if (query.route === 'personal_history' || query.route === 'submission_code') {
+    needsWebSearch = false;
+  } else if (!query.requiresExternalSearch) {
+    needsWebSearch = false;
   }
 
-  // Calibrate confidence (avoid uncalibrated 100% or 0%)
   const calibratedConfidence = Math.min(96, Math.max(35, groqEval.confidence));
 
   return {
@@ -168,34 +169,31 @@ export function evaluateDeterministically(
   query: InterpretedQuery,
   candidates: HistoricalEvidenceItem[]
 ): EvidenceEvaluation {
-  const highScoring = candidates.filter((c) => c.relevanceScore >= 60);
+  const highScoring = candidates.filter((c) => c.relevanceScore >= 50);
   const isRelevant = highScoring.length > 0;
   const isSufficient =
     query.route === 'submission_code'
       ? candidates.length >= 1
       : query.route === 'personal_history'
-      ? candidates.length >= 2
-      : highScoring.length >= 1;
+        ? candidates.length >= 1
+        : highScoring.length >= 1;
 
   const missingInfo: string[] = [];
   if (!isSufficient && query.route === 'personal_history') {
-    missingInfo.push('Insufficient historical comparisons across multiple problems');
+    missingInfo.push('Insufficient historical records matching the query');
   }
 
-  let needsWebSearch = false;
-  if (query.route === 'general_technical' || query.route === 'combined' || query.requestedTasks.includes('concept_explanation')) {
-    needsWebSearch = true;
-  }
+  const needsWebSearch = Boolean(query.requiresExternalSearch);
 
   return {
     isRelevant,
     isSufficient,
-    confidence: isRelevant ? 82 : 45,
+    confidence: isRelevant ? 85 : 45,
     missingInformation: missingInfo,
     relevantEvidenceIds: highScoring.map((c) => c.id),
     reason: isRelevant
-      ? `Found ${highScoring.length} historical attempt(s) matching topic "${query.mainTopic}".`
-      : `Historical attempts did not meet minimum relevance threshold for topic "${query.mainTopic}".`,
+      ? `Found ${highScoring.length} verified historical attempt(s) matching query.`
+      : `Historical attempts did not meet relevance threshold for topic "${query.mainTopic}".`,
     needsWebSearch,
   };
 }

@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { resolveUserId, unauthorizedResponse } from "@/lib/auth/resolve-user";
+import { checkStudentHistoryEligibility, NO_HISTORY_GATE_MESSAGE } from "@/lib/diagnosis/history-gate";
 import { myersDiff } from "@/lib/analysis/myers-diff";
 import { parseBehavioralSignals } from "@/lib/analysis/behavioral";
 import { computeWeaknessPageRank } from "@/lib/graph/pagerank";
@@ -87,6 +88,36 @@ export async function POST(
 
   const { id: submissionId } = await params;
   const userId = auth.userId;
+
+  // Mandatory server-side no-history gate BEFORE submission retrieval or explanation generation
+  const historyGate = await checkStudentHistoryEligibility(userId);
+  if (historyGate.status === 'db_error') {
+    return NextResponse.json(
+      {
+        success: false,
+        status: 'ERROR',
+        retryable: true,
+        error: {
+          code: 'DATABASE_UNAVAILABLE',
+          message: historyGate.message || 'Unable to verify coding practice history.',
+          retryable: true,
+        },
+      },
+      { status: 503, headers: CORS_HEADERS }
+    );
+  }
+  if (historyGate.status === 'no_history' || historyGate.totalSubmissions === 0) {
+    return NextResponse.json(
+      {
+        success: false,
+        status: 'NO_HISTORY',
+        code: 'NO_HISTORY',
+        message: NO_HISTORY_GATE_MESSAGE,
+        practiceUrl: '/problems',
+      },
+      { headers: CORS_HEADERS }
+    );
+  }
 
   let forceRegenerate = false;
   try {

@@ -25,5 +25,12 @@ graph TB
     LM --> DD["Deduplication Engine"]
     DD --> PQ["Persistent Local Queue\nbounded concurrency"]
     PQ --> API["/api/submissions"]
-    API --> PG["PostgreSQL"]
-    PG --> ANALYSIS["Existing Praxis Analysis\nMyers / Bayesian / Graph / RAG"]
+    API --> PG[("Neon PostgreSQL\n+ pgvector 0.8.6")]
+    PG --> GATE{"Mandatory No-History Gate\n(eligible coding submission?)"}
+    GATE -->|No| NH["Deterministic NO_HISTORY\n(0 LLM / RAG / Memory calls)"]
+    GATE -->|Yes| ANALYSIS["Praxis Hybrid RAG + Failure Graph\nMyers / Bayesian / PageRank"]
+    GATE -->|Yes| MEM["Opt-In Native Neon Memory Adapter\n(vector(1536) + HNSW)"]
+    GATE -->|Yes| BKT["BKT Mastery + SM-2\nSpaced Repetition"]
+    ANALYSIS --> FUSE["RRF Fusion + Compression\n& Grounded Synthesis"]
+    MEM --> FUSE
+    BKT --> FUSE

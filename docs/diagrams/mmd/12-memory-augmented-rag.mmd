@@ -1,0 +1,15 @@
+flowchart TD
+    REQ["AI Chat / Failure Diagnosis Request"] --> AUTH["Verify Session / JWT / API Key"]
+    AUTH --> GATE{"Eligible coding submission\nwith usable evidence?"}
+    GATE -->|DB Error| E503["HTTP 503 Retryable Error"]
+    GATE -->|No| NH["Return NO_HISTORY\n(0 LLM, 0 Embedding, 0 Memory, 0 RAG)"]
+    GATE -->|Yes| RW["Conversational Query Rewriter\nsrc/lib/rag/query-rewriter.ts"]
+    RW --> B1["Personal Submissions\n(Authoritative Evidence)"]
+    RW --> B2["Failure Graph / PageRank\n(PostgreSQL)"]
+    RW --> B3["Opt-In Student Memory\n(Top 3-5, Untrusted Context)"]
+    RW --> B4["BKT Mastery Snapshot\n(pKnown +/- uncertainty)"]
+    B1 & B2 & B3 & B4 --> FUSE["Weighted RRF Fusion\nsrc/lib/rag/fusion.ts"]
+    FUSE --> COMP["Context Compression & Injection Filter\nsrc/lib/rag/compression.ts"]
+    COMP --> GEN["Grounded Synthesis\n(Groq qwen/qwen3.8-27b or Deterministic)"]
+    GEN --> RESP["Response: Current Proof vs Past Context"]
+    RESP --> JOB["Bounded Durable MemoryUpdateJob Flush\n(never untracked background promise)"]

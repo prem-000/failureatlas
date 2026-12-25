@@ -137,3 +137,10 @@ The user interface is hosted inside [WorkspacePage](file:///c:/Users/ADMIN/pytho
   - Features high-contrast badges with translucent backgrounds for readability.
 - **Empty State UX**:
   - Offers clear user instruction ("No failure submissions registered yet. Install the extension to begin tracing.") if no data is found.
+
+
+---
+
+## Learning Progress Feedback (BKT + Spaced Repetition)
+
+Verified `SubmissionEvent` outcomes in the Practice Journal now feed **Bayesian Knowledge Tracing** (`src/lib/intelligence/knowledge-tracing.ts`) and **SM-2 spaced repetition scheduling** (`src/lib/practice-queue/sm2.ts`). Students inspect per-concept mastery (`pKnown`), epistemic uncertainty (`±%`), observation counts, and priority revision dates inside **Settings → Learning Memory & Privacy** and the **AI Diagnosis** Memory modal, or via `GET/POST /api/intelligence/mastery`.

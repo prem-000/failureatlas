@@ -4,20 +4,13 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import {
   BookOpen,
   Target,
   TrendingUp,
   BrainCircuit,
 } from "lucide-react";
-
-interface UserData {
-  id: string;
-  name: string;
-  email: string;
-  image?: string | null;
-  createdAt?: string;
-}
 
 interface DashboardStats {
   totalSubmissions: number;
@@ -52,15 +45,6 @@ const STATUS_COLOR: Record<string, string> = {
   'Runtime Error': '#f97316',
 };
 
-function getInitials(name: string) {
-  return name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-}
-
 function timeAgo(dateStr: string) {
   const diff = Date.now() - new Date(dateStr).getTime();
   const m = Math.floor(diff / 60000);
@@ -73,7 +57,6 @@ function timeAgo(dateStr: string) {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [user, setUser] = useState<UserData | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentSubmissions, setRecentSubmissions] = useState<RecentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,8 +90,7 @@ export default function DashboardPage() {
     const savedUser = localStorage.getItem('user');
     if (savedUser) {
       try {
-        const parsed = JSON.parse(savedUser);
-        setUser(parsed);
+        JSON.parse(savedUser);
       } catch {
         router.push('/login');
         return;
@@ -196,57 +178,7 @@ export default function DashboardPage() {
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, color: '#e5e7eb' }}>
 
           {/* Top Header */}
-          <header style={{
-          padding: 'clamp(12px, 3vw, 20px) clamp(16px, 4vw, 32px)',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
-            background: 'rgba(25,25,25,0.8)',
-            backdropFilter: 'blur(12px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            position: 'sticky', top: 0, zIndex: 40,
-          }}>
-            <div>
-              <h1 style={{ fontSize: 20, fontWeight: 700, color: '#fff', letterSpacing: '-0.02em' }}>
-                Dashboard
-              </h1>
-              {user && (
-                <p style={{ fontSize: 13, color: '#6b7280', marginTop: 2 }}>
-                  Welcome back, <span style={{ color: '#ff5f52', fontWeight: 600 }}>{user.name || user.email}</span>
-                </p>
-              )}
-            </div>
-
-            {/* User Profile in Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-
-              {user && (
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: 8,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  borderRadius: 10, padding: '6px 12px',
-                }}>
-                  {user.image ? (
-                    <img src={user.image} alt={user.name || 'User'} style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
-                  ) : (
-                    <div style={{
-                      width: 28, height: 28, borderRadius: '50%',
-                      background: 'linear-gradient(135deg, #ff5f52, #ff8a80)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 11, fontWeight: 700, color: '#fff',
-                    }}>
-                      {getInitials(user.name || user.email)}
-                    </div>
-                  )}
-                  <div>
-                    <p style={{ fontSize: 12, fontWeight: 600, color: '#e5e7eb' }}>
-                      {user.name || 'User'}
-                    </p>
-                    <p style={{ fontSize: 10, color: '#6b7280' }}>{user.email}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </header>
+          <DashboardHeader />
 
           <div style={{ padding: 'clamp(16px, 3vw, 32px)', flex: 1 }}>
 

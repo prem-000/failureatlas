@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { PlanDiagnosis, StepRung } from '@/types/diagnosis-v2';
 import { planToMermaid } from '@/lib/diagnosis/plan-mermaid';
 import { getCuratedResourcesForSkillOrRootCause } from '@/lib/resources/catalog';
+import { sanitizeRenderedMermaidSvg } from '../SafeMermaidDiagram';
 import { CheckCircle2, Circle, ExternalLink, BookOpen, Clock, AlertTriangle } from 'lucide-react';
 
 export interface PlanDiagramPanelProps {
@@ -42,6 +43,11 @@ export const PlanDiagramPanel: React.FC<PlanDiagramPanelProps> = ({ initialPlan 
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
+          suppressErrorRendering: true,
+          flowchart: {
+            htmlLabels: false,
+            useMaxWidth: true,
+          },
           theme: 'base',
           themeVariables: {
             background: '#131313',
@@ -56,10 +62,15 @@ export const PlanDiagramPanel: React.FC<PlanDiagramPanelProps> = ({ initialPlan 
         const code = planToMermaid(plan);
         const elementId = `plan-diagram-${Date.now()}`;
         const { svg } = await mermaid.render(elementId, code);
+        const cleanedSvg = sanitizeRenderedMermaidSvg(svg);
 
         if (active) {
-          setMermaidSvg(svg);
-          setMermaidError(false);
+          if (cleanedSvg) {
+            setMermaidSvg(cleanedSvg);
+            setMermaidError(false);
+          } else {
+            setMermaidError(true);
+          }
         }
       } catch (err) {
         console.warn('Plan Mermaid rendering exception, falling back to vertical list:', err);
@@ -84,7 +95,7 @@ export const PlanDiagramPanel: React.FC<PlanDiagramPanelProps> = ({ initialPlan 
 
     stepNodes.forEach((node) => {
       node.classList.add('cursor-pointer');
-      const handler = (e: Event) => {
+      const handler = () => {
         const match = (node as HTMLElement).id.match(/flowchart-S(\d+)/);
         if (match && match[1]) {
           const idx = parseInt(match[1], 10);
@@ -123,7 +134,7 @@ export const PlanDiagramPanel: React.FC<PlanDiagramPanelProps> = ({ initialPlan 
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#a855f7]">
-              THIS WEEK'S FOCUS
+              THIS WEEK&apos;S FOCUS
             </div>
             <div className="text-sm font-bold text-[#f4f4f5] flex items-center gap-2 mt-0.5">
               <span>{plan.focus.name}</span>
@@ -152,7 +163,7 @@ export const PlanDiagramPanel: React.FC<PlanDiagramPanelProps> = ({ initialPlan 
         )}
       </div>
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
         {/* Left: Diagram or Fallback List */}
         <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center justify-start">
           {!mermaidError && mermaidSvg ? (
@@ -211,7 +222,7 @@ export const PlanDiagramPanel: React.FC<PlanDiagramPanelProps> = ({ initialPlan 
 
         {/* Right: Selected Step Exercise Details */}
         {currentStep && (
-          <div className="w-80 border-l border-[#222226] bg-[#121214] p-4 flex flex-col gap-4 overflow-y-auto">
+          <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-[#222226] bg-[#121214] p-4 flex flex-col gap-4 md:overflow-y-auto shrink-0">
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#71717a]">

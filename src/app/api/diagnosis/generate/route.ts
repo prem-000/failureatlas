@@ -15,8 +15,9 @@ import { deduplicateRecommendations } from '@/lib/recommendations/dedup';
 import { acquireLock, releaseLock } from '@/lib/lock';
 import { rateLimit } from '@/lib/rate-limit';
 import { delRoadmapCache } from '@/lib/cache/roadmap';
-import { generateDiagnosisV2 } from '@/lib/diagnosis/generator-v2';
-import { executeAgenticDiagnosis } from '@/lib/diagnosis/agentic-engine';
+import { generateDiagnosisV2, DatabaseGateError } from '@/lib/diagnosis/generator-v2';
+import { NO_HISTORY_GATE_MESSAGE } from '@/lib/diagnosis/history-gate';
+import { resolveUserId } from '@/lib/auth/resolve-user';
 
 
 export async function OPTIONS(request: NextRequest) {
@@ -35,26 +36,37 @@ export async function POST(request: NextRequest) {
   try {
     console.log('[DIAGNOSIS] request received');
 
-    // 1. Authenticate user
+    // 1. Authenticate user (JWT via jwt.ts or API key / JWT sub via resolveUserId)
     const authHeader = request.headers.get('authorization');
     const token = getTokenFromHeader(authHeader || undefined);
-    if (!token) {
-      console.log('[DIAGNOSIS] authenticated user: failure');
-      return NextResponse.json(
-        { success: false, error: { code: 'AUTHENTICATION_REQUIRED', message: 'Missing Authorization token' } },
-        { status: 401 }
-      );
+    let userId: string | null = null;
+
+    if (token) {
+      const payload = await verifyToken(token);
+      if (payload?.userId) {
+        userId = payload.userId;
+      }
     }
 
-    const payload = await verifyToken(token);
-    if (!payload || !payload.userId) {
+    if (!userId) {
+      const fallbackAuth = await resolveUserId(request);
+      userId = fallbackAuth.userId;
+    }
+
+    if (!userId) {
       console.log('[DIAGNOSIS] authenticated user: failure');
+      const hasToken = Boolean(token || request.headers.get('x-api-key'));
       return NextResponse.json(
-        { success: false, error: { code: 'AUTHORIZATION_FAILED', message: 'Invalid or expired token' } },
+        {
+          success: false,
+          error: {
+            code: hasToken ? 'AUTHORIZATION_FAILED' : 'AUTHENTICATION_REQUIRED',
+            message: hasToken ? 'Invalid or expired token' : 'Missing Authorization token',
+          },
+        },
         { status: 401 }
       );
     }
-    const userId = payload.userId;
     console.log('[DIAGNOSIS] authenticated user: success');
 
     // Rate limiting: 10 requests per hour per user
@@ -115,12 +127,36 @@ export async function POST(request: NextRequest) {
             onStage: onStage as any,
           });
 
+          const isNoHistory =
+            v2Result.kind === 'dynamic_query' &&
+            (v2Result.decisionMetadata?.action === 'no_history' || v2Result.historyState === 'no_history');
+
+          if (isNoHistory) {
+            await sendSse('result', {
+              type: 'answer',
+              status: 'NO_HISTORY',
+              code: 'NO_HISTORY',
+              message: NO_HISTORY_GATE_MESSAGE,
+              practiceUrl: '/problems',
+              content: NO_HISTORY_GATE_MESSAGE,
+              diagnosisV2: v2Result,
+              decisionMetadata: (v2Result as any)?.decisionMetadata,
+              evidenceStatus: (v2Result as any)?.evidenceStatus,
+              telemetry: (v2Result as any)?.telemetry,
+            });
+            return;
+          }
+
           const aiEvidence = (v2Result as any)?.aiEvidence ?? [];
           const ragEvidence = (v2Result as any)?.ragEvidence ?? [];
           const historicalEvidence = (v2Result as any)?.historicalEvidence ?? [];
           const webEvidence = (v2Result as any)?.webEvidence ?? [];
           const retrievalMetadata = (v2Result as any)?.retrievalMetadata;
           const verificationMetadata = (v2Result as any)?.verificationMetadata;
+          const decisionMetadata = (v2Result as any)?.decisionMetadata;
+          const responseSections = (v2Result as any)?.responseSections;
+          const evidenceStatus = (v2Result as any)?.evidenceStatus;
+          const telemetry = (v2Result as any)?.telemetry;
 
           let answerContent = 'Analysis complete';
           if (v2Result.kind === 'dynamic_query') {
@@ -143,6 +179,10 @@ export async function POST(request: NextRequest) {
             webEvidence,
             retrievalMetadata,
             verificationMetadata,
+            decisionMetadata,
+            responseSections,
+            evidenceStatus,
+            telemetry,
           };
 
           await sendSse('result', {
@@ -155,13 +195,19 @@ export async function POST(request: NextRequest) {
             webEvidence,
             retrievalMetadata,
             verificationMetadata,
+            decisionMetadata,
+            responseSections,
+            evidenceStatus,
+            telemetry,
             evidence: responseData,
             data: responseData,
           });
         } catch (pipelineErr) {
           console.error('[diagnosis]', requestId, 'failed at', currentStage, pipelineErr);
+          const isDbError = pipelineErr instanceof DatabaseGateError;
           await sendSse('error', {
             requestId,
+            code: isDbError ? 'DATABASE_UNAVAILABLE' : 'INTERNAL_ERROR',
             stage: currentStage,
             message: pipelineErr instanceof Error ? pipelineErr.message : 'Failed to generate diagnosis',
             retryable: true,
@@ -195,12 +241,34 @@ export async function POST(request: NextRequest) {
       conversationHistory,
     });
 
+    const isNoHistoryNonStream =
+      v2Result.kind === 'dynamic_query' &&
+      (v2Result.decisionMetadata?.action === 'no_history' || v2Result.historyState === 'no_history');
+
+    if (isNoHistoryNonStream) {
+      return NextResponse.json({
+        success: false,
+        status: 'NO_HISTORY',
+        code: 'NO_HISTORY',
+        message: NO_HISTORY_GATE_MESSAGE,
+        practiceUrl: '/problems',
+        diagnosisV2: v2Result,
+        decisionMetadata: (v2Result as any)?.decisionMetadata,
+        evidenceStatus: (v2Result as any)?.evidenceStatus,
+        telemetry: (v2Result as any)?.telemetry,
+      });
+    }
+
     const aiEvidence = (v2Result as any)?.aiEvidence ?? [];
     const ragEvidence = (v2Result as any)?.ragEvidence ?? [];
     const historicalEvidence = (v2Result as any)?.historicalEvidence ?? [];
     const webEvidence = (v2Result as any)?.webEvidence ?? [];
     const retrievalMetadata = (v2Result as any)?.retrievalMetadata;
     const verificationMetadata = (v2Result as any)?.verificationMetadata;
+    const decisionMetadata = (v2Result as any)?.decisionMetadata;
+    const responseSections = (v2Result as any)?.responseSections;
+    const evidenceStatus = (v2Result as any)?.evidenceStatus;
+    const telemetry = (v2Result as any)?.telemetry;
 
     let nonStreamAnswer = 'Analysis complete';
     if (v2Result.kind === 'dynamic_query') {
@@ -225,6 +293,10 @@ export async function POST(request: NextRequest) {
         webEvidence,
         retrievalMetadata,
         verificationMetadata,
+        decisionMetadata,
+        responseSections,
+        evidenceStatus,
+        telemetry,
       },
       diagnosisV2: v2Result,
       aiEvidence,
@@ -233,9 +305,26 @@ export async function POST(request: NextRequest) {
       webEvidence,
       retrievalMetadata,
       verificationMetadata,
+      decisionMetadata,
+      responseSections,
+      evidenceStatus,
+      telemetry,
     });
 
   } catch (error) {
+    if (error instanceof DatabaseGateError) {
+      console.error('❌ Database gate failure in POST generate diagnosis:', error.message);
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'DATABASE_UNAVAILABLE',
+            message: error.message,
+          },
+        },
+        { status: 503 }
+      );
+    }
     console.error('❌ POST generate diagnosis error:', error);
     return NextResponse.json(
       { success: false, error: { code: 'INTERNAL_ERROR', message: 'Failed to generate diagnosis report' } },

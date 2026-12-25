@@ -3,13 +3,14 @@ import { AppShell } from '@/components/layout/AppShell';
 import { signIn } from 'next-auth/react';
 import { useUpdateProfile, useUserProfile, type ProfileData } from '@/hooks/usePhase3Queries';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ExtensionDocs } from './components/ExtensionDocs';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { StatTile } from './components/StatTile';
 import { MiniBar } from './components/MiniBar';
 import { ActivityHeatmap } from './components/ActivityHeatmap';
 import { ApiKeyField } from './components/ApiKeyField';
+import { MemoryManagementPanel } from '@/components/memory/MemoryManagementPanel';
 
 type UserProfile = ProfileData['user'];
 type Stats = ProfileData['stats'];
@@ -370,7 +371,7 @@ export default function SettingsPage() {
   const user  = data?.user  ?? null;
   const stats = data?.stats ?? null;
   const error = queryError ? (queryError as Error).message : null;
-  const [activeTab, setActiveTab]           = useState<'profile' | 'stats' | 'missions' | 'api' | 'extension'>('profile');
+  const [activeTab, setActiveTab]           = useState<'profile' | 'memory' | 'stats' | 'missions' | 'api' | 'extension'>('profile');
   const [regenError,   setRegenError]       = useState<string | null>(null);
   const [regenSuccess, setRegenSuccess]     = useState(false);
 
@@ -414,6 +415,7 @@ export default function SettingsPage() {
 
   const TABS = [
     { key: 'profile', label: 'Profile' },
+    { key: 'memory',  label: 'Learning Memory & Privacy' },
     { key: 'stats',   label: 'Statistics' },
     { key: 'missions', label: 'Email Notifications' },
     { key: 'api',     label: 'API Access' },
@@ -503,6 +505,9 @@ export default function SettingsPage() {
               <ProfileEditor user={user} />
             </SectionCard>
           )}
+
+          {/* ── Learning Memory & Privacy Tab ── */}
+          {activeTab === 'memory' && <MemoryManagementPanel />}
 
           {/* ── Email Notifications Tab (read-only) ── */}
           {activeTab === 'missions' && (

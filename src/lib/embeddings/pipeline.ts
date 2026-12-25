@@ -1,32 +1,25 @@
 import { prisma } from '@/lib/db/prisma';
+import { computeSignedFeatureVector } from '@/lib/rag/retrieval-algorithms';
+import { recordEmbeddingCall } from '@/lib/diagnosis/telemetry';
 
 /**
- * Generate a mock embedding vector (useful when API keys are not provided in dev env)
+ * Generate a zero-mean deterministic semantic/lexical embedding vector
+ * via signed feature hashing over unigrams, bigrams, and character trigrams.
+ * Unlike positive-orthant hashing, unrelated texts yield cosine similarity ~0.0.
  */
 function generateMockEmbedding(text: string, dimensions: number = 1536): number[] {
-  const vector: number[] = [];
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) {
-    hash = text.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  
-  for (let i = 0; i < dimensions; i++) {
-    const val = Math.sin(hash + i) * 10000;
-    vector.push(val - Math.floor(val));
-  }
-  
-  // Normalize vector
-  const magnitude = Math.sqrt(vector.reduce((sum, val) => sum + val * val, 0));
-  return vector.map(val => val / (magnitude || 1));
+  return computeSignedFeatureVector(text, dimensions);
 }
 
 /**
- * Generate semantic embedding using in-memory mock generator
+ * Generate semantic embedding using deterministic zero-mean signed feature hashing
  */
 export async function generateEmbedding(
   text: string,
   model: string = 'text-embedding-3-small'
 ): Promise<number[] | null> {
+  if (!text || !text.trim()) return null;
+  recordEmbeddingCall(1);
   return generateMockEmbedding(text, model === 'text-embedding-3-large' ? 3072 : 1536);
 }
 
@@ -46,16 +39,16 @@ export function buildFailureEmbeddingContent(
     `Topics: ${topics.join(', ')}`,
     `Status: ${status}`,
   ];
-  
+
   if (error) {
     parts.push(`Error Context: ${error}`);
   }
-  
+
   const codeLines = code.split('\n');
   const codeSnippet = codeLines.length > 20
     ? [...codeLines.slice(0, 10), '... [omitted lines] ...', ...codeLines.slice(-10)].join('\n')
     : code;
-    
+
   parts.push(`Code structure: ${codeSnippet}`);
   return parts.join(' | ');
 }
@@ -70,7 +63,7 @@ export async function saveTextEmbedding(
   model: string = 'text-embedding-3-small'
 ): Promise<void> {
   const embedding = await generateEmbedding(content, model);
-  
+
   await prisma.textEmbedding.create({
     data: {
       content,

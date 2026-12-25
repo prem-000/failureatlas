@@ -33,14 +33,15 @@ const LAST_SUBMISSION_PATTERN =
   /\b(last|latest|previous|recent)\b.{0,30}\b(submission|attempt|wrong|failed|solution|error)\b/i;
 
 const PLAN_PATTERNS = [
-  /\b(?:study\s+plan|practice\s+plan|weekly\s+plan|schedule|roadmap)\b/i,
-  /\bwhat\s+should\s+i\s+(?:study|practice|solve|work\s+on)\b/i,
+  /\b(?:study\s+plan|practi[sc]e\s+plan|weekly\s+plan|schedule|roadmap)\b/i,
+  /\bwhat\s+should\s+i\s+(?:study|practi[sc]e|solve|work\s+on)\b/i,
   /\bplan\s+(?:for\s+)?(?:this|next|my)\s+week\b/i,
   /\b(?:daily|weekly)\s+(?:routine|goal)\b/i,
 ];
 
 const HISTORY_PATTERNS = [
   /\b(?:past\s+failures|my\s+history|history\s+of|previous\s+errors|all\s+my\s+failures)\b/i,
+  /\bwhat\s+problems?\s+(?:have\s+i|did\s+i)\s+(?:solved|attempted)\b/i,
   /\bshow\s+(?:me\s+)?(?:my\s+)?past\b/i,
   /\b(?:track\s+record|recurring\s+mistakes|historical\s+trend)\b/i,
 ];
@@ -112,9 +113,14 @@ export async function routeUserMessage(userMessage: string): Promise<RouteResolu
     }
   }
 
-  // Check simple keywords
   const lower = query.toLowerCase();
-  if (lower.includes('plan') || lower.includes('study') || lower.includes('practice this week') || lower.includes('what to solve')) {
+  if (
+    lower.includes('plan') ||
+    lower.includes('study') ||
+    lower.includes('practice') ||
+    lower.includes('practise') ||
+    lower.includes('what to solve')
+  ) {
     return {
       mode: 'PLAN',
       confidence: 0.88,
@@ -123,7 +129,7 @@ export async function routeUserMessage(userMessage: string): Promise<RouteResolu
     };
   }
 
-  if (lower.includes('history') || lower.includes('past') || lower.includes('timeline')) {
+  if (lower.includes('history') || lower.includes('past') || lower.includes('timeline') || lower.includes('solved')) {
     return {
       mode: 'HISTORY',
       confidence: 0.88,
@@ -132,7 +138,7 @@ export async function routeUserMessage(userMessage: string): Promise<RouteResolu
     };
   }
 
-  if (lower.includes('explain') || lower.includes('why') || lower.includes('understand')) {
+  if (lower.includes('explain') || lower.includes('why') || lower.includes('understand') || query.length < 20) {
     return {
       mode: 'EXPLAIN',
       confidence: 0.85,
@@ -141,7 +147,7 @@ export async function routeUserMessage(userMessage: string): Promise<RouteResolu
     };
   }
 
-  // 4. Ambiguous Fallback: Lightweight LLM classifier
+  // 4. Ambiguous Fallback: Lightweight LLM classifier using configured/supported Groq model
   try {
     const prompt = `Classify this user request into EXACTLY ONE mode:
 - SUBMISSION_REVIEW: User asks about their last/latest/previous submission or attempt.
@@ -156,7 +162,6 @@ Output ONLY JSON: { "mode": "SUBMISSION_REVIEW" | "PLAN" | "EXPLAIN" | "HISTORY"
     const response = await groqClient.getChatCompletion({
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.0,
-      model: 'llama-3.1-8b-instant',
       response_format: { type: 'json_object' },
     });
 
@@ -183,7 +188,6 @@ Output ONLY JSON: { "mode": "SUBMISSION_REVIEW" | "PLAN" | "EXPLAIN" | "HISTORY"
     console.warn('[IntentRouter] LLM fallback failed, defaulting to EXPLAIN:', err);
   }
 
-  // Default fallback
   return {
     mode: 'EXPLAIN',
     confidence: 0.65,

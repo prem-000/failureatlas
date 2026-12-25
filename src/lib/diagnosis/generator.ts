@@ -44,6 +44,7 @@ export interface DiagnosisContextOptions {
     recentWeaknesses: string[];
     streakDays: number;
   };
+  untrustedMemoryContext?: string;
   existingDiagnosis?: {
     primaryWeaknessId: string;
     primaryWeaknessName: string;
@@ -304,6 +305,7 @@ ${
     : '- No weakness patterns computed yet.'
 }
 
+${options.untrustedMemoryContext ? `${options.untrustedMemoryContext}\n` : ''}
 ## Special Instructions Based on Intent:
 - If intent is "WEEKLY_PRACTICE": Directly answer with a concrete study schedule for the week in "reasoningChain". Suggest problems that directly attack their top PageRank weakness.
 - If intent is "PROBLEM_EXPLANATION" and user asked about a specific problem: Answer WHY that specific problem failed (or how to solve it) in "reasoningChain". Do NOT talk about unrelated problems.

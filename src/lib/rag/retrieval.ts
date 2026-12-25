@@ -1,5 +1,12 @@
 import { prisma } from '@/lib/db/prisma';
 import { generateEmbedding, buildFailureEmbeddingContent } from '@/lib/embeddings/pipeline';
+import {
+  computeSignedFeatureVector,
+  isLegacyPositiveOrthantVector,
+  reciprocalRankFusion,
+  scoreBM25Corpus,
+} from './retrieval-algorithms';
+import { recordDbQuery } from '@/lib/diagnosis/telemetry';
 import type { DiagnosisStage } from '@/types';
 
 export interface RetrievedFailure {
@@ -33,7 +40,7 @@ function normalizeScores(scores: { id: string; score: number }[]): { id: string;
   const maxVal = Math.max(...rawValues);
 
   if (maxVal === minVal) {
-    return scores.map(s => ({ id: s.id, score: 0.5 }));
+    return scores.map(s => ({ id: s.id, score: maxVal > 0 ? 0.5 : 0.0 }));
   }
 
   return scores.map(s => ({
@@ -43,13 +50,15 @@ function normalizeScores(scores: { id: string; score: number }[]): { id: string;
 }
 
 export const DEFAULT_RAG_ALPHA = Number(process.env.RAG_RETRIEVAL_ALPHA ?? 0.45);
+export const MIN_INTERNAL_SIMILARITY_THRESHOLD = 0.22;
 
 export function clampScore(score: number): number {
   return Math.min(Math.max(score, 0.0), 1.0);
 }
 
 /**
- * Performs hybrid semantic + structural retrieval for similar historical failures.
+ * Performs hybrid semantic + lexical + structural retrieval for similar historical failures.
+ * Enforces strict userId isolation and calibrated minimum relevance threshold.
  * Falls back to graph-only retrieval if embedding generation fails.
  */
 export async function retrieveSimilarFailures(
@@ -87,20 +96,19 @@ export async function hybridRetrieval(
   onStage?: (stage: DiagnosisStage) => void
 ): Promise<RetrievedFailure[]> {
   // -------------------------------------------------------------
-  // Branch A: Semantic Embedding Similarity (PostgreSQL / In-Memory)
+  // Branch A: Semantic + BM25 Similarity (Strictly scoped to userId)
   // -------------------------------------------------------------
   onStage?.('retrieving_embeddings');
   const queryText = buildFailureEmbeddingContent(problemTitle, difficulty, topics, status, code, error);
   const queryEmbedding = await generateEmbedding(queryText);
 
-  // If embedding generation failed, skip semantic branch entirely
   if (!queryEmbedding) {
     console.warn('⚠️ Embedding generation failed, using graph-only retrieval');
     return await graphOnlyRetrieval(userId, eventId, limit, topics);
   }
 
-  // Pre-filter candidate pool by shared problemTopics before running hybrid fusion
   const hasTopics = Array.isArray(topics) && topics.length > 0;
+  recordDbQuery(1);
   let userSubmissions = await prisma.submissionEvent.findMany({
     where: {
       userId,
@@ -114,20 +122,22 @@ export async function hybridRetrieval(
     select: {
       id: true,
       eventId: true,
+      userId: true,
       status: true,
       code: true,
       problem: {
         select: {
           title: true,
           slug: true,
-          topics: true
+          topics: true,
+          difficulty: true,
         }
       }
     }
   });
 
-  // Fallback to all user submissions if topic pre-filtering returned zero candidates
   if (userSubmissions.length === 0 && hasTopics) {
+    recordDbQuery(1);
     userSubmissions = await prisma.submissionEvent.findMany({
       where: {
         userId,
@@ -136,20 +146,27 @@ export async function hybridRetrieval(
       select: {
         id: true,
         eventId: true,
+        userId: true,
         status: true,
         code: true,
         problem: {
           select: {
             title: true,
             slug: true,
-            topics: true
+            topics: true,
+            difficulty: true,
           }
         }
       }
     });
   }
 
+  // Ownership guard
+  userSubmissions = userSubmissions.filter((s) => s.userId === userId);
+  if (userSubmissions.length === 0) return [];
+
   const subIds = userSubmissions.map(s => s.id);
+  recordDbQuery(1);
   const embeddings = subIds.length > 0
     ? await prisma.textEmbedding.findMany({
         where: {
@@ -159,26 +176,60 @@ export async function hybridRetrieval(
       })
     : [];
 
-  const submissionsMap = new Map(userSubmissions.map(s => [s.id, s]));
+  const embeddingMap = new Map(embeddings.map((e) => [e.sourceId, e]));
   const semanticScores: { id: string; score: number }[] = [];
 
-  for (const emb of embeddings) {
-    if (emb.embedding && Array.isArray(emb.embedding)) {
+  for (const sub of userSubmissions) {
+    const emb = embeddingMap.get(sub.id);
+    let sim = 0;
+    if (emb?.embedding && Array.isArray(emb.embedding)) {
       const candidateVec = emb.embedding as unknown as number[];
-      const sim = cosineSimilarity(queryEmbedding, candidateVec);
-      const sub = submissionsMap.get(emb.sourceId);
-      if (sub) {
-        const subAny = sub as any;
-        semanticScores.push({ id: subAny.eventId || subAny.id || '', score: sim });
+      if (!isLegacyPositiveOrthantVector(candidateVec)) {
+        sim = Math.max(0, cosineSimilarity(queryEmbedding, candidateVec));
+      } else {
+        const subText = buildFailureEmbeddingContent(
+          sub.problem.title,
+          sub.problem.difficulty,
+          sub.problem.topics,
+          sub.status,
+          sub.code
+        );
+        sim = Math.max(0, cosineSimilarity(queryEmbedding, computeSignedFeatureVector(subText)));
       }
+    } else {
+      const subText = buildFailureEmbeddingContent(
+        sub.problem.title,
+        sub.problem.difficulty,
+        sub.problem.topics,
+        sub.status,
+        sub.code
+      );
+      sim = Math.max(0, cosineSimilarity(queryEmbedding, computeSignedFeatureVector(subText)));
     }
+    semanticScores.push({ id: sub.eventId, score: sim });
   }
-  const normSemantic = normalizeScores(semanticScores);
+
+  const bm25Scores = scoreBM25Corpus(
+    `${problemTitle} ${topics.join(' ')} ${status} ${error || ''}`,
+    userSubmissions.map((sub) => ({
+      id: sub.eventId,
+      title: sub.problem.title,
+      topics: sub.problem.topics,
+      body: `${sub.status} ${sub.code.slice(0, 400)}`,
+    }))
+  );
+
+  const combinedLexSem = semanticScores.map((s) => ({
+    id: s.id,
+    score: clampScore(0.6 * s.score + 0.4 * (bm25Scores.get(s.id)?.normalizedScore ?? 0)),
+  }));
+  const normSemantic = normalizeScores(combinedLexSem);
 
   // -------------------------------------------------------------
   // Branch B: Structural Graph Similarity (PostgreSQL)
   // -------------------------------------------------------------
   onStage?.('traversing_graph');
+  recordDbQuery(3);
   const currentSub = await prisma.submissionEvent.findUnique({
     where: { eventId },
     select: { problemId: true }
@@ -201,6 +252,7 @@ export async function hybridRetrieval(
       NOT: { eventId }
     },
     include: {
+      problem: true,
       evidence: {
         include: {
           rootCauseHypotheses: true
@@ -209,21 +261,24 @@ export async function hybridRetrieval(
     }
   });
 
-  const graphScores = otherSubmissions.map(sub => {
-    const sameProblem = sub.problemId === currentProblemId;
-    const otherRcTypes = sub.evidence.flatMap(e => e.rootCauseHypotheses.map(h => h.rootCauseType));
-    const sharedCount = otherRcTypes.filter(rc => currentRcTypes.includes(rc)).length;
-    const score = (sameProblem ? 2.5 : 0.0) + sharedCount * 3.5;
-    return {
-      id: sub.eventId,
-      score
-    };
-  });
+  const graphScores = otherSubmissions
+    .filter((sub) => sub.userId === userId)
+    .map(sub => {
+      const sameProblem = sub.problemId === currentProblemId;
+      const otherRcTypes = sub.evidence.flatMap(e => e.rootCauseHypotheses.map(h => h.rootCauseType));
+      const sharedCount = otherRcTypes.filter(rc => currentRcTypes.includes(rc)).length;
+      const sharedTopics = (sub.problem?.topics || []).filter((t) => topics.includes(t)).length;
+      const score = (sameProblem ? 2.5 : 0.0) + sharedCount * 3.5 + sharedTopics * 1.2;
+      return {
+        id: sub.eventId,
+        score
+      };
+    });
 
   const normGraph = normalizeScores(graphScores);
 
   // -------------------------------------------------------------
-  // Hybrid Fusion
+  // Hybrid Fusion + RRF
   // -------------------------------------------------------------
   onStage?.('fusing_evidence');
   const allIds = new Set([
@@ -232,40 +287,52 @@ export async function hybridRetrieval(
   ]);
 
   const semanticMap = new Map(normSemantic.map(s => [s.id, s.score]));
+  const rawLexSemMap = new Map(combinedLexSem.map(s => [s.id, s.score]));
   const graphMap = new Map(normGraph.map(s => [s.id, s.score]));
+  const rawGraphMap = new Map(graphScores.map(s => [s.id, s.score]));
+
+  const rrfScores = reciprocalRankFusion([
+    {
+      name: 'semantic',
+      orderedIds: [...combinedLexSem].sort((a, b) => b.score - a.score).map((x) => x.id),
+    },
+    {
+      name: 'graph',
+      orderedIds: [...graphScores].filter((g) => g.score > 0).sort((a, b) => b.score - a.score).map((x) => x.id),
+    },
+  ]);
 
   const hybridScores: { id: string; score: number }[] = [];
   for (const id of allIds) {
     const sScore = semanticMap.get(id) ?? 0.0;
     const gScore = graphMap.get(id) ?? 0.0;
+    const rrfScore = rrfScores.get(id) ?? 0.0;
+
+    // Require minimum raw lexical/semantic OR structural graph signal
+    const rawLex = rawLexSemMap.get(id) ?? 0;
+    const rawGraph = rawGraphMap.get(id) ?? 0;
+    if (rawLex < 0.12 && rawGraph <= 0) continue;
 
     let hybridScore = alpha * sScore + (1 - alpha) * gScore;
-
-    // 20% bonus for appearing in both retrieval branches
-    if (semanticMap.has(id) && graphMap.has(id)) {
-      hybridScore *= 1.2;
+    if (semanticMap.has(id) && rawGraph > 0) {
+      hybridScore = hybridScore * 1.15 + 0.05 * rrfScore;
     }
 
-    // Bugfix: Clamp hybrid score so it never exceeds 1.0 (100%)
     hybridScore = clampScore(hybridScore);
-
-    console.log(`[RAG-Hybrid] id=${id} semantic=${sScore.toFixed(3)} graph=${gScore.toFixed(3)} hybrid=${hybridScore.toFixed(3)} (alpha=${alpha})`);
-
-    hybridScores.push({ id, score: hybridScore });
+    if (hybridScore >= MIN_INTERNAL_SIMILARITY_THRESHOLD) {
+      hybridScores.push({ id, score: hybridScore });
+    }
   }
 
   const topResults = hybridScores
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 
+  const subByEventId = new Map(otherSubmissions.map((s) => [s.eventId, s]));
   const retrievedFailures: RetrievedFailure[] = [];
   for (const result of topResults) {
-    const sub = await prisma.submissionEvent.findUnique({
-      where: { eventId: result.id },
-      include: { problem: true }
-    });
-
-    if (sub) {
+    const sub = subByEventId.get(result.id);
+    if (sub && sub.userId === userId) {
       retrievedFailures.push({
         submissionId: sub.eventId,
         problemSlug: sub.problem.slug,
@@ -280,7 +347,6 @@ export async function hybridRetrieval(
   return retrievedFailures;
 }
 
-// Alias for backwards compatibility with test scripts
 export const hybrid_failure_retrieval = hybridRetrieval;
 
 /**
@@ -293,6 +359,7 @@ export async function graphOnlyRetrieval(
   topics?: string[]
 ): Promise<RetrievedFailure[]> {
   try {
+    recordDbQuery(3);
     const currentSub = await prisma.submissionEvent.findUnique({
       where: { eventId },
       select: { problemId: true }
@@ -321,6 +388,7 @@ export async function graphOnlyRetrieval(
         } : {})
       },
       include: {
+        problem: true,
         evidence: {
           include: {
             rootCauseHypotheses: true
@@ -336,6 +404,7 @@ export async function graphOnlyRetrieval(
           NOT: { eventId }
         },
         include: {
+          problem: true,
           evidence: {
             include: {
               rootCauseHypotheses: true
@@ -345,16 +414,19 @@ export async function graphOnlyRetrieval(
       });
     }
 
-    const graphScores = otherSubmissions.map(sub => {
-      const sameProblem = sub.problemId === currentProblemId;
-      const otherRcTypes = sub.evidence.flatMap(e => e.rootCauseHypotheses.map(h => h.rootCauseType));
-      const sharedCount = otherRcTypes.filter(rc => currentRcTypes.includes(rc)).length;
-      const score = (sameProblem ? 2.5 : 0.0) + sharedCount * 3.5;
-      return {
-        id: sub.eventId,
-        score
-      };
-    });
+    const graphScores = otherSubmissions
+      .filter((s) => s.userId === userId)
+      .map(sub => {
+        const sameProblem = sub.problemId === currentProblemId;
+        const otherRcTypes = sub.evidence.flatMap(e => e.rootCauseHypotheses.map(h => h.rootCauseType));
+        const sharedCount = otherRcTypes.filter(rc => currentRcTypes.includes(rc)).length;
+        const score = (sameProblem ? 2.5 : 0.0) + sharedCount * 3.5;
+        return {
+          id: sub.eventId,
+          score
+        };
+      })
+      .filter((g) => g.score > 0);
 
     const normGraph = normalizeScores(graphScores);
 
@@ -362,14 +434,11 @@ export async function graphOnlyRetrieval(
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
 
+    const subMap = new Map(otherSubmissions.map((s) => [s.eventId, s]));
     const retrievedFailures: RetrievedFailure[] = [];
     for (const result of topResults) {
-      const sub = await prisma.submissionEvent.findUnique({
-        where: { eventId: result.id },
-        include: { problem: true }
-      });
-
-      if (sub) {
+      const sub = subMap.get(result.id);
+      if (sub && sub.userId === userId) {
         retrievedFailures.push({
           submissionId: sub.eventId,
           problemSlug: sub.problem.slug,
