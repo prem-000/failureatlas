@@ -228,6 +228,36 @@ Please check our [Contributing Guidelines](CONTRIBUTING.md) and [Code of Conduct
 
 ---
 
+## 👥 Project Collaborators & Academic Acknowledgement
+
+**Praxis (Failure Atlas)** is an AI-powered personalised coding companion developed as part of the **Community Service Project (CSP)** during the academic year **2026–2027** in the **Department of Computer Science and Engineering, Kalasalingam Academy of Research and Education (KARE)**. It helps students understand their programming mistakes, identify learning weaknesses and improve their problem-solving skills through intelligent failure analysis, knowledge graphs, memory-augmented Hybrid RAG and personalised practice recommendations.
+
+| Field | Details |
+|---|---|
+| **Project Name** | Praxis (Failure Atlas) |
+| **Project Type** | Community Service Project (CSP) |
+| **Academic Year** | 2026–2027 |
+| **Department** | Department of Computer Science and Engineering |
+| **Institution** | Kalasalingam Academy of Research and Education (KARE) |
+
+### Project Collaborators
+
+All four team members contributed equally as project collaborators:
+
+- **K. Premasai** — Project Collaborator
+- **NS Yaswanth** — Project Collaborator
+- **S. Tejaswan Reddy** — Project Collaborator
+- **P. Yaswanth Reddy** — Project Collaborator
+
+### Under the Guidance Of
+
+**Dr. R. Sumathi**  
+Associate Professor  
+Department of Computer Science and Engineering  
+Kalasalingam Academy of Research and Education (KARE)
+
+---
+
 ## 📄 License
 
 Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
